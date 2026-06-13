@@ -1,0 +1,292 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── ENUMS ───────────────────────────────────────────────
+
+enum UserRole {
+  ADMIN
+  QA_LEAD
+  QA_ENGINEER
+  VIEWER
+}
+
+enum AiRequestType {
+  TEST_CASE_GENERATION
+  PLAYWRIGHT_GENERATION
+  BUG_REPORT_GENERATION
+}
+
+enum AiRequestStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum TestCaseType {
+  POSITIVE
+  NEGATIVE
+  BOUNDARY
+  EDGE
+  SECURITY
+  PERFORMANCE
+}
+
+enum Priority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum Severity {
+  BLOCKER
+  CRITICAL
+  MAJOR
+  MINOR
+  TRIVIAL
+}
+
+enum ExecutionJobStatus {
+  QUEUED
+  ASSIGNED
+  PREPARING
+  INSTALLING
+  RUNNING
+  COLLECTING
+  COMPLETED
+  FAILED
+  CANCELLED
+  TIMEOUT
+}
+
+enum LogLevel {
+  DEBUG
+  INFO
+  WARN
+  ERROR
+}
+
+enum ScriptLanguage {
+  TYPESCRIPT
+}
+
+enum StorageBackend {
+  LOCAL
+  MINIO
+  S3
+}
+
+// ─── MODELS ──────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  firstName    String   @map("first_name")
+  lastName     String   @map("last_name")
+  role         UserRole @default(QA_ENGINEER)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  refreshTokens RefreshToken[]
+  projects      Project[]       @relation("ProjectOwner")
+  memberships   ProjectMember[]
+  aiRequests    AiRequest[]
+  executionJobs ExecutionJob[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  token     String    @unique
+  userId    String    @map("user_id")
+  expiresAt DateTime  @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  revokedAt DateTime? @map("revoked_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Project {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  ownerId     String   @map("owner_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  owner         User              @relation("ProjectOwner", fields: [ownerId], references: [id])
+  members       ProjectMember[]
+  aiRequests    AiRequest[]
+  testCases     TestCase[]
+  scripts       GeneratedScript[]
+  executionJobs ExecutionJob[]
+
+  @@index([ownerId])
+  @@map("projects")
+}
+
+model ProjectMember {
+  id        String   @id @default(uuid())
+  projectId String   @map("project_id")
+  userId    String   @map("user_id")
+  role      UserRole @default(QA_ENGINEER)
+  joinedAt  DateTime @default(now()) @map("joined_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@map("project_members")
+}
+
+model AiRequest {
+  id             String          @id @default(uuid())
+  projectId      String          @map("project_id")
+  userId         String          @map("user_id")
+  type           AiRequestType
+  status         AiRequestStatus @default(PENDING)
+  model          String
+  prompt         String          @db.Text
+  rawResponse    String?         @map("raw_response") @db.Text
+  parsedResponse Json?           @map("parsed_response")
+  inputPayload   Json            @map("input_payload")
+  tokenCount     Int?            @map("token_count")
+  latencyMs      Int?            @map("latency_ms")
+  errorMessage   String?         @map("error_message") @db.Text
+  createdAt      DateTime        @default(now()) @map("created_at")
+  completedAt    DateTime?       @map("completed_at")
+
+  project          Project           @relation(fields: [projectId], references: [id])
+  user             User              @relation(fields: [userId], references: [id])
+  testCases        TestCase[]
+  generatedScripts GeneratedScript[]
+
+  @@index([projectId, type])
+  @@index([userId])
+  @@index([status])
+  @@map("ai_requests")
+}
+
+model TestCase {
+  id             String       @id @default(uuid())
+  projectId      String       @map("project_id")
+  aiRequestId    String?      @map("ai_request_id")
+  externalId     String       @map("external_id")
+  title          String
+  type           TestCaseType
+  precondition   String?      @db.Text
+  steps          Json
+  expectedResult String       @map("expected_result") @db.Text
+  priority       Priority     @default(MEDIUM)
+  tags           String[]     @default([])
+  isArchived     Boolean      @default(false) @map("is_archived")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  project   Project    @relation(fields: [projectId], references: [id])
+  aiRequest AiRequest? @relation(fields: [aiRequestId], references: [id])
+
+  @@unique([projectId, externalId])
+  @@index([projectId, type])
+  @@map("test_cases")
+}
+
+model GeneratedScript {
+  id            String         @id @default(uuid())
+  projectId     String         @map("project_id")
+  aiRequestId   String?        @map("ai_request_id")
+  name          String
+  language      ScriptLanguage @default(TYPESCRIPT)
+  framework     String         @default("playwright")
+  pageObjects   Json?          @map("page_objects")
+  testFiles     Json           @map("test_files")
+  testData      Json?          @map("test_data")
+  configSnippet String?        @map("config_snippet") @db.Text
+  version       Int            @default(1)
+  createdAt     DateTime       @default(now()) @map("created_at")
+
+  project   Project    @relation(fields: [projectId], references: [id])
+  aiRequest AiRequest? @relation(fields: [aiRequestId], references: [id])
+
+  @@index([projectId])
+  @@map("generated_scripts")
+}
+
+model ExecutionJob {
+  id             String             @id @default(uuid())
+  projectId      String             @map("project_id")
+  userId         String             @map("user_id")
+  status         ExecutionJobStatus @default(QUEUED)
+  queueJobId     String?            @map("queue_job_id")
+  workerId       String?            @map("worker_id")
+  containerId    String?            @map("container_id")
+  projectZipPath String             @map("project_zip_path")
+  branch         String?
+  playwrightArgs String?            @map("playwright_args")
+  nodeVersion    String             @default("20") @map("node_version")
+  timeoutSeconds Int                @default(3600) @map("timeout_seconds")
+  startedAt      DateTime?          @map("started_at")
+  completedAt    DateTime?          @map("completed_at")
+  durationMs     Int?               @map("duration_ms")
+  errorMessage   String?            @map("error_message") @db.Text
+  createdAt      DateTime           @default(now()) @map("created_at")
+
+  project Project          @relation(fields: [projectId], references: [id])
+  user    User             @relation(fields: [userId], references: [id])
+  logs    ExecutionLog[]
+  report  ExecutionReport?
+
+  @@index([projectId, status])
+  @@index([status, createdAt])
+  @@map("execution_jobs")
+}
+
+model ExecutionLog {
+  id        String   @id @default(uuid())
+  jobId     String   @map("job_id")
+  sequence  Int
+  level     LogLevel @default(INFO)
+  source    String
+  message   String   @db.Text
+  timestamp DateTime @default(now())
+
+  job ExecutionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, sequence])
+  @@index([jobId, sequence])
+  @@map("execution_logs")
+}
+
+model ExecutionReport {
+  id             String         @id @default(uuid())
+  jobId          String         @unique @map("job_id")
+  totalTests     Int            @default(0) @map("total_tests")
+  passed         Int            @default(0)
+  failed         Int            @default(0)
+  skipped        Int            @default(0)
+  flaky          Int            @default(0)
+  durationMs     Int            @default(0) @map("duration_ms")
+  htmlReportPath String?        @map("html_report_path")
+  jsonReportPath String?        @map("json_report_path")
+  storageBackend StorageBackend @default(LOCAL) @map("storage_backend")
+  artifacts      Json           @default("[]")
+  summary        Json?
+  createdAt      DateTime       @default(now()) @map("created_at")
+
+  job ExecutionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@map("execution_reports")
+}

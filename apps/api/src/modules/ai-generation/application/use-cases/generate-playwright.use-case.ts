@@ -1,0 +1,253 @@
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { AiRequestType, Prisma, TestCase } from '@prisma/client';
+import type { GeneratePlaywrightInput, PlaywrightAiOutput } from '@qaforge/shared';
+import { parseLegacyTestCaseSteps, sleep } from '@qaforge/shared';
+import { PrismaService } from '../../../../config/prisma/prisma.service';
+import { ProjectsService } from '../../../projects/projects.service';
+import {
+  AI_PROVIDER,
+  IAiProvider,
+} from '../../domain/ports/ai-provider.port';
+import { AiRequestRepository } from '../../infrastructure/repositories/ai-request.repository';
+import { ModelRouterService } from '../../infrastructure/services/model-router.service';
+import { PromptBuilderService } from '../../infrastructure/services/prompt-builder.service';
+import { ResponseParserService } from '../../infrastructure/services/response-parser.service';
+
+const PLAYWRIGHT_MAX_TOKENS = 4096;
+
+type MappedTestCase = {
+  externalId: string;
+  title: string;
+  steps: Array<{ action: string; expected: string }>;
+  precondition: string | null;
+};
+
+@Injectable()
+export class GeneratePlaywrightUseCase {
+  private readonly logger = new Logger(GeneratePlaywrightUseCase.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly projectsService: ProjectsService,
+    private readonly repository: AiRequestRepository,
+    private readonly promptBuilder: PromptBuilderService,
+    private readonly responseParser: ResponseParserService,
+    private readonly modelRouter: ModelRouterService,
+    @Inject(AI_PROVIDER) private readonly aiProvider: IAiProvider,
+  ) {}
+
+  async initiate(projectId: string, input: GeneratePlaywrightInput) {
+    await this.projectsService.findOne(projectId);
+    const user = await this.projectsService.ensureDefaultUser();
+
+    const testCases = await this.prisma.testCase.findMany({
+      where: { id: { in: input.testCaseIds }, projectId },
+    });
+
+    if (testCases.length !== input.testCaseIds.length) {
+      throw new BadRequestException('One or more test case IDs are invalid');
+    }
+
+    const model = this.modelRouter.resolveModel(
+      AiRequestType.PLAYWRIGHT_GENERATION,
+      input.model,
+    );
+
+    const mapped = this.mapTestCases(testCases);
+    const { prompt } = this.promptBuilder.buildPlaywrightPrompt(input, mapped);
+
+    const aiRequest = await this.repository.create({
+      projectId,
+      userId: user.id,
+      type: AiRequestType.PLAYWRIGHT_GENERATION,
+      model,
+      prompt,
+      inputPayload: input as object,
+    });
+
+    return {
+      aiRequestId: aiRequest.id,
+      status: aiRequest.status,
+      pollUrl: `/v1/ai/requests/${aiRequest.id}`,
+    };
+  }
+
+  async process(aiRequestId: string, input: GeneratePlaywrightInput) {
+    const aiRequest = await this.repository.findById(aiRequestId);
+    if (!aiRequest) {
+      throw new NotFoundException(`AI request ${aiRequestId} not found`);
+    }
+
+    const testCases = await this.prisma.testCase.findMany({
+      where: { id: { in: input.testCaseIds }, projectId: aiRequest.projectId },
+    });
+
+    const mapped = this.mapTestCases(testCases);
+    const start = Date.now();
+
+    try {
+      const { parsed, rawResponse, tokenCount } = await this.generateAllScripts(
+        input,
+        mapped,
+        aiRequest.model,
+      );
+
+      await this.repository.createGeneratedScript({
+        projectId: aiRequest.projectId,
+        aiRequestId,
+        name: input.name ?? parsed.name,
+        pageObjects: parsed.pageObjects ?? undefined,
+        testFiles: parsed.testFiles,
+        testData: (parsed.testData ?? undefined) as Prisma.InputJsonValue | undefined,
+        configSnippet: parsed.configSnippet,
+      });
+
+      await this.repository.updateCompleted(aiRequestId, {
+        rawResponse,
+        parsedResponse: parsed as object,
+        tokenCount,
+        latencyMs: Date.now() - start,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Unknown AI generation error';
+      await this.repository.updateFailed(aiRequestId, message);
+      throw error;
+    }
+  }
+
+  private async generateAllScripts(
+    input: GeneratePlaywrightInput,
+    mapped: MappedTestCase[],
+    model: string,
+  ): Promise<{
+    parsed: PlaywrightAiOutput;
+    rawResponse: string;
+    tokenCount: number;
+  }> {
+    const outputs: PlaywrightAiOutput[] = [];
+    const rawParts: string[] = [];
+    let tokenCount = 0;
+
+    this.logger.log(
+      `Playwright: generating ${mapped.length} batch(es) for Groq token limits`,
+    );
+
+    for (let i = 0; i < mapped.length; i++) {
+      if (i > 0) {
+        await sleep(4000);
+      }
+
+      const batchCases = [mapped[i]];
+      const { system, prompt } = this.promptBuilder.buildPlaywrightPrompt(
+        input,
+        batchCases,
+        { index: i + 1, total: mapped.length },
+      );
+
+      let result = await this.callWithRateLimitRetry({
+        model,
+        system,
+        prompt,
+        maxTokens: PLAYWRIGHT_MAX_TOKENS,
+      });
+
+      let parsed: PlaywrightAiOutput;
+      try {
+        parsed = this.responseParser.parsePlaywright(result.response);
+      } catch {
+        const fallbackModel = this.modelRouter.fallbackModel(
+          AiRequestType.PLAYWRIGHT_GENERATION,
+        );
+        this.logger.warn(`Retrying Playwright gen with: ${fallbackModel}`);
+        result = await this.callWithRateLimitRetry({
+          model: fallbackModel,
+          system,
+          prompt,
+          maxTokens: PLAYWRIGHT_MAX_TOKENS,
+        });
+        parsed = this.responseParser.parsePlaywright(result.response);
+      }
+
+      outputs.push(parsed);
+      rawParts.push(result.response);
+      tokenCount += result.evalCount ?? 0;
+    }
+
+    return {
+      parsed: this.mergePlaywrightOutputs(outputs),
+      rawResponse: rawParts.join('\n\n--- BATCH ---\n\n'),
+      tokenCount,
+    };
+  }
+
+  private mergePlaywrightOutputs(
+    outputs: PlaywrightAiOutput[],
+  ): PlaywrightAiOutput {
+    const testFiles: Record<string, string> = {};
+    const pageObjects: Record<string, string> = {};
+    const testData: Record<string, unknown> = {};
+
+    for (const output of outputs) {
+      Object.assign(testFiles, output.testFiles);
+      if (output.pageObjects) Object.assign(pageObjects, output.pageObjects);
+      if (output.testData) Object.assign(testData, output.testData);
+    }
+
+    return {
+      name:
+        outputs.length === 1
+          ? outputs[0].name
+          : `QAForge Playwright Suite (${outputs.length} tests)`,
+      testFiles,
+      pageObjects: Object.keys(pageObjects).length ? pageObjects : undefined,
+      testData: Object.keys(testData).length ? testData : undefined,
+      configSnippet: outputs.find((o) => o.configSnippet)?.configSnippet,
+    };
+  }
+
+  private async callWithRateLimitRetry(options: {
+    model: string;
+    system: string;
+    prompt: string;
+    maxTokens: number;
+  }) {
+    try {
+      return await this.aiProvider.generate(options);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      if (message.includes('rate_limit') || message.includes('413')) {
+        this.logger.warn('Groq token limit hit — waiting 10s and retrying');
+        await sleep(10_000);
+        return await this.aiProvider.generate({
+          ...options,
+          maxTokens: Math.floor(options.maxTokens * 0.75),
+        });
+      }
+      throw error;
+    }
+  }
+
+  private mapTestCases(testCases: TestCase[]): MappedTestCase[] {
+    return testCases.map((tc) => ({
+      externalId: tc.externalId,
+      title: tc.title,
+      steps: parseLegacyTestCaseSteps(tc.steps, tc.expectedResult),
+      precondition: tc.precondition,
+    }));
+  }
+
+  processInBackground(aiRequestId: string, input: GeneratePlaywrightInput) {
+    setImmediate(() => {
+      this.process(aiRequestId, input).catch((err) => {
+        this.logger.error(`Background Playwright generation failed: ${err}`);
+      });
+    });
+  }
+}

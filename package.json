@@ -1,0 +1,35 @@
+{
+  "name": "qaforge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Enterprise AI-powered QA platform — KaneAI + HyperExecute",
+  "scripts": {
+    "dev": "pnpm --filter @qaforge/web dev",
+    "dev:web": "pnpm --filter @qaforge/web dev",
+    "dev:api": "pnpm --filter @qaforge/api dev",
+    "dev:all": "turbo run dev --parallel",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "clean": "turbo run clean && rimraf node_modules",
+    "db:generate": "pnpm --filter @qaforge/api exec prisma generate",
+    "db:migrate": "pnpm --filter @qaforge/api exec prisma migrate dev",
+    "db:push": "pnpm --filter @qaforge/api exec prisma db push",
+    "db:seed": "pnpm --filter @qaforge/api exec prisma db seed",
+    "setup": "pnpm docker:up && pnpm db:generate && pnpm db:push && pnpm db:seed",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f"
+  },
+  "devDependencies": {
+    "rimraf": "^6.0.1",
+    "turbo": "^2.5.4",
+    "typescript": "^5.8.3"
+  },
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=18.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}
