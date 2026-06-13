@@ -4,6 +4,8 @@ export interface AiGenerateOptions {
   prompt: string;
   /** Max tokens for model output (test case JSON). */
   maxTokens?: number;
+  /** When false, skip provider-side JSON validation (better for embedded code). */
+  jsonMode?: boolean;
 }
 
 export interface AiGenerateResult {

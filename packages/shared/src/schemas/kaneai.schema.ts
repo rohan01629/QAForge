@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   AiRequestType,
+  GenerationCountMode,
   Priority,
   TestCaseCoverageDepth,
   TestCaseType,
@@ -23,6 +24,11 @@ export const generateTestCasesInputSchema = z.object({
     .nativeEnum(TestCaseCoverageDepth)
     .optional()
     .default(TestCaseCoverageDepth.COMPREHENSIVE),
+  countMode: z
+    .nativeEnum(GenerationCountMode)
+    .optional()
+    .default(GenerationCountMode.AUTO),
+  targetCount: z.number().int().min(1).max(200).optional(),
   includeTypes: z
     .array(z.nativeEnum(TestCaseType))
     .optional()
@@ -34,6 +40,17 @@ export const generateTestCasesInputSchema = z.object({
       TestCaseType.SECURITY,
       TestCaseType.PERFORMANCE,
     ]),
+}).superRefine((data, ctx) => {
+  if (
+    data.countMode === GenerationCountMode.CUSTOM &&
+    data.targetCount == null
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'targetCount is required when countMode is CUSTOM',
+      path: ['targetCount'],
+    });
+  }
 });
 
 export type GenerateTestCasesInput = z.infer<

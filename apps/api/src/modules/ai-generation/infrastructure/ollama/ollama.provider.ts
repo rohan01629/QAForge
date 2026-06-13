@@ -33,19 +33,23 @@ export class OllamaProvider implements IAiProvider {
 
   async generate(options: AiGenerateOptions): Promise<AiGenerateResult> {
     const start = Date.now();
-    const data = await this.postJson<{
-      response: string;
-      eval_count?: number;
-    }>(`${this.baseUrl}/api/generate`, {
+    const body: Record<string, unknown> = {
       model: options.model,
       prompt: options.prompt,
       system: options.system,
       stream: false,
-      format: 'json',
       options: {
         num_predict: options.maxTokens ?? 16384,
       },
-    });
+    };
+    if (options.jsonMode !== false) {
+      body.format = 'json';
+    }
+
+    const data = await this.postJson<{
+      response: string;
+      eval_count?: number;
+    }>(`${this.baseUrl}/api/generate`, body);
 
     this.logger.log(
       `Ollama ${options.model} completed in ${Date.now() - start}ms`,

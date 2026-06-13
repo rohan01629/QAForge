@@ -12,7 +12,12 @@ import { TestCaseCoverageDepth } from '@qaforge/shared';
 export class PromptBuilderService {
   buildTestCasePrompt(
     input: GenerateTestCasesInput,
-    batch?: { index: number; total: number; types: string[] },
+    batch?: {
+      index: number;
+      total: number;
+      types: string[];
+      targetCount?: number;
+    },
   ): {
     system: string;
     prompt: string;
@@ -26,8 +31,13 @@ export class PromptBuilderService {
         includeTypes: batch?.types ?? input.includeTypes ?? [],
         coverageDepth: input.coverageDepth ?? TestCaseCoverageDepth.COMPREHENSIVE,
         batch: batch
-          ? { index: batch.index, total: batch.total }
+          ? {
+              index: batch.index,
+              total: batch.total,
+              targetCount: batch.targetCount,
+            }
           : undefined,
+        targetCount: input.targetCount,
       }),
     };
   }

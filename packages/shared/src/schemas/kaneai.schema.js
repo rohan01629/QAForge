@@ -17,6 +17,11 @@ exports.generateTestCasesInputSchema = zod_1.z.object({
         .nativeEnum(enums_1.TestCaseCoverageDepth)
         .optional()
         .default(enums_1.TestCaseCoverageDepth.COMPREHENSIVE),
+    countMode: zod_1.z
+        .nativeEnum(enums_1.GenerationCountMode)
+        .optional()
+        .default(enums_1.GenerationCountMode.AUTO),
+    targetCount: zod_1.z.number().int().min(1).max(200).optional(),
     includeTypes: zod_1.z
         .array(zod_1.z.nativeEnum(enums_1.TestCaseType))
         .optional()
@@ -28,6 +33,15 @@ exports.generateTestCasesInputSchema = zod_1.z.object({
         enums_1.TestCaseType.SECURITY,
         enums_1.TestCaseType.PERFORMANCE,
     ]),
+}).superRefine((data, ctx) => {
+    if (data.countMode === enums_1.GenerationCountMode.CUSTOM &&
+        data.targetCount == null) {
+        ctx.addIssue({
+            code: zod_1.z.ZodIssueCode.custom,
+            message: 'targetCount is required when countMode is CUSTOM',
+            path: ['targetCount'],
+        });
+    }
 });
 function normalizeTestCaseRaw(raw) {
     if (!raw || typeof raw !== 'object')

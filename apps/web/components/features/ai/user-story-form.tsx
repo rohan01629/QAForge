@@ -2,7 +2,10 @@
 
 import { useGenerateTestCases } from '@/lib/hooks/use-kaneai';
 import type { AiRequestDetailDto } from '@qaforge/shared';
-import { TestCaseCoverageDepth } from '@qaforge/shared';
+import {
+  GenerationCountMode,
+  TestCaseCoverageDepth,
+} from '@qaforge/shared';
 import { useState } from 'react';
 
 interface UserStoryFormProps {
@@ -16,12 +19,37 @@ export function UserStoryForm({ projectId, onComplete }: UserStoryFormProps) {
   const [acceptanceCriteria, setAcceptanceCriteria] = useState('');
   const [businessRequirements, setBusinessRequirements] = useState('');
   const [model, setModel] = useState('llama-3.3-70b-versatile');
+  const [countMode, setCountMode] = useState<GenerationCountMode>(
+    GenerationCountMode.AUTO,
+  );
+  const [targetCountInput, setTargetCountInput] = useState('30');
   const [coverageDepth, setCoverageDepth] = useState<TestCaseCoverageDepth>(
     TestCaseCoverageDepth.COMPREHENSIVE,
   );
 
+  const [countError, setCountError] = useState<string | null>(null);
+
+  const parsedTargetCount = parseInt(targetCountInput, 10);
+  const effectiveTargetCount =
+    Number.isFinite(parsedTargetCount) && parsedTargetCount >= 1
+      ? Math.min(200, parsedTargetCount)
+      : null;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCountError(null);
+
+    if (countMode === GenerationCountMode.CUSTOM) {
+      if (
+        effectiveTargetCount == null ||
+        effectiveTargetCount < 1 ||
+        effectiveTargetCount > 200
+      ) {
+        setCountError('Enter a number between 1 and 200.');
+        return;
+      }
+    }
+
     const criteria = acceptanceCriteria
       .split('\n')
       .map((l) => l.trim())
@@ -33,13 +61,26 @@ export function UserStoryForm({ projectId, onComplete }: UserStoryFormProps) {
         acceptanceCriteria: criteria,
         businessRequirements: businessRequirements || undefined,
         model,
-        coverageDepth,
+        countMode,
+        targetCount:
+          countMode === GenerationCountMode.CUSTOM
+            ? effectiveTargetCount!
+            : undefined,
+        coverageDepth:
+          countMode === GenerationCountMode.AUTO ? coverageDepth : undefined,
       });
       onComplete(result);
     } catch {
       // Error state is shown via generate.isError
     }
   };
+
+  const estimatedBatches =
+    countMode === GenerationCountMode.CUSTOM
+      ? Math.ceil((effectiveTargetCount ?? 1) / 10)
+      : coverageDepth === TestCaseCoverageDepth.COMPREHENSIVE
+        ? 3
+        : 1;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -80,22 +121,76 @@ export function UserStoryForm({ projectId, onComplete }: UserStoryFormProps) {
       </div>
 
       <div>
-        <label className="mb-1 block text-sm font-medium">Coverage Depth</label>
+        <label className="mb-1 block text-sm font-medium">
+          Number of Test Cases
+        </label>
         <select
           className="rounded-md border border-border bg-background px-3 py-2 text-sm"
-          value={coverageDepth}
+          value={countMode}
           onChange={(e) =>
-            setCoverageDepth(e.target.value as TestCaseCoverageDepth)
+            setCountMode(e.target.value as GenerationCountMode)
           }
         >
-          <option value={TestCaseCoverageDepth.COMPREHENSIVE}>
-            Comprehensive (30+ cases — all scenarios, combinations, edge cases)
+          <option value={GenerationCountMode.AUTO}>
+            Auto (use coverage preset below)
           </option>
-          <option value={TestCaseCoverageDepth.STANDARD}>
-            Standard (15+ cases — quicker)
+          <option value={GenerationCountMode.CUSTOM}>
+            Custom — I choose the exact count
           </option>
         </select>
       </div>
+
+      {countMode === GenerationCountMode.CUSTOM ? (
+        <div>
+          <label className="mb-1 block text-sm font-medium">
+            Target test case count (1–200)
+          </label>
+          <input
+            type="number"
+            min={1}
+            max={200}
+            className="w-32 rounded-md border border-border bg-background px-3 py-2 text-sm"
+            value={targetCountInput}
+            onChange={(e) => {
+              setCountError(null);
+              setTargetCountInput(e.target.value);
+            }}
+            onBlur={() => {
+              if (effectiveTargetCount != null) {
+                setTargetCountInput(String(effectiveTargetCount));
+              }
+            }}
+          />
+          {countError && (
+            <p className="mt-1 text-xs text-red-600">{countError}</p>
+          )}
+          <p className="mt-1 text-xs text-muted-foreground">
+            Large counts run in batches (~10 per API call).{' '}
+            {effectiveTargetCount ?? '—'} cases ≈ {estimatedBatches} batches.
+          </p>
+        </div>
+      ) : (
+        <div>
+          <label className="mb-1 block text-sm font-medium">
+            Coverage Depth
+          </label>
+          <select
+            className="rounded-md border border-border bg-background px-3 py-2 text-sm"
+            value={coverageDepth}
+            onChange={(e) =>
+              setCoverageDepth(e.target.value as TestCaseCoverageDepth)
+            }
+          >
+            <option value={TestCaseCoverageDepth.COMPREHENSIVE}>
+              Comprehensive (30+ cases — all scenarios, combinations, edge
+              cases)
+            </option>
+            <option value={TestCaseCoverageDepth.STANDARD}>
+              Standard (15+ cases — quicker)
+            </option>
+          </select>
+        </div>
+      )}
 
       <div>
         <label className="mb-1 block text-sm font-medium">AI Model</label>
@@ -134,9 +229,7 @@ export function UserStoryForm({ projectId, onComplete }: UserStoryFormProps) {
       {generate.isPending && (
         <p className="text-sm text-muted-foreground">
           {model.startsWith('llama-3.') || model.startsWith('gemini-')
-            ? coverageDepth === TestCaseCoverageDepth.COMPREHENSIVE
-              ? 'Generating comprehensive suite in batches — may take 1–2 minutes.'
-              : 'Cloud model — usually completes in 15–60 seconds.'
+            ? `Generating in ~${estimatedBatches} batch(es) — may take ${estimatedBatches}-${estimatedBatches * 2} minutes.`
             : 'Local Ollama on CPU can take 5–10 minutes. Please keep this tab open.'}
         </p>
       )}

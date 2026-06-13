@@ -40,9 +40,28 @@ Quality rules (always apply):
 function coverageRequirements(
   depth: 'STANDARD' | 'COMPREHENSIVE',
   includeTypes: string[],
-  batch?: { index: number; total: number },
+  batch?: { index: number; total: number; targetCount?: number },
+  customTotal?: number,
 ): string {
   const types = includeTypes.join(', ');
+
+  if (customTotal != null && batch?.targetCount != null) {
+    return `COVERAGE REQUIREMENTS (CUSTOM COUNT — batch ${batch.index}/${batch.total}):
+- Generate EXACTLY ${batch.targetCount} test cases in this batch (${customTotal} total requested)
+- Use ONLY these types in this batch: ${types}
+- Each test case: 3–8 step/expected pairs with strict 1:1 mapping
+- Cover diverse scenarios — do NOT duplicate titles or steps from prior batches
+- Use externalId TC-001, TC-002, … within this batch only`;
+  }
+
+  if (customTotal != null) {
+    return `COVERAGE REQUIREMENTS (CUSTOM COUNT):
+- Generate EXACTLY ${customTotal} test cases total
+- Requested types: ${types}
+- Distribute cases across all types proportionally
+- Each test case: 3–8 step/expected pairs with strict 1:1 mapping
+- Maximize scenario diversity — combinations, edge cases, negative paths`;
+  }
 
   if (depth === 'COMPREHENSIVE' && batch) {
     return `COVERAGE REQUIREMENTS (COMPREHENSIVE — batch ${batch.index}/${batch.total}):
@@ -77,7 +96,8 @@ export function buildTestCaseUserPrompt(input: {
   businessRequirements?: string;
   includeTypes: string[];
   coverageDepth?: 'STANDARD' | 'COMPREHENSIVE';
-  batch?: { index: number; total: number };
+  batch?: { index: number; total: number; targetCount?: number };
+  targetCount?: number;
 }): string {
   const ac = input.acceptanceCriteria.map((c, i) => `${i + 1}. ${c}`).join('\n');
   const depth = input.coverageDepth ?? 'COMPREHENSIVE';
@@ -91,38 +111,40 @@ ACCEPTANCE CRITERIA:
 ${ac}
 
 ${input.businessRequirements ? `BUSINESS REQUIREMENTS:\n${input.businessRequirements}\n` : ''}
-${coverageRequirements(depth, input.includeTypes, input.batch)}
+${coverageRequirements(depth, input.includeTypes, input.batch, input.targetCount)}
 
 Return JSON with a "testCases" array containing ALL required cases for this request.`;
 }
 
 export const PLAYWRIGHT_SYSTEM_PROMPT = `You are an expert Playwright automation engineer.
 Generate production-ready Playwright TypeScript tests using Page Object Model.
-Always respond with valid JSON only — no markdown fences.
+Respond with a single valid JSON object only — no markdown fences, no prose.
 
-Output schema:
+Use this EXACT flat schema (top-level keys only):
 {
   "name": "Test suite name",
-  "testFiles": {
-    "tests/example.spec.ts": "full file content"
-  },
-  "pageObjects": {
-    "pages/ExamplePage.ts": "full file content"
-  },
-  "testData": {
-    "key": "value"
-  },
+  "specPath": "tests/tc-001.spec.ts",
+  "specContent": "full TypeScript spec file as one JSON string",
+  "pageObjectPath": "pages/ExamplePage.ts",
+  "pageObjectContent": "full TypeScript page object as one JSON string",
+  "testData": { "key": "value" },
   "configSnippet": "optional playwright.config.ts snippet"
 }
 
-Rules:
+JSON rules (critical):
+- Escape every double quote inside specContent and pageObjectContent as \\"
+- Use \\n for newlines inside string values — never real line breaks inside JSON strings
+- Do NOT nest pageObjects inside testFiles — keep spec and page object as separate top-level fields
+- Omit pageObjectPath/pageObjectContent only when Page Object Model is disabled
+
+Playwright rules:
 - Use @playwright/test imports
 - Include meaningful assertions (expect)
 - Use Page Object Model when requested
 - Test files must be runnable with npx playwright test
 - Use the provided baseUrl via page.goto or config
 - Keep code concise — avoid long comments and boilerplate
-- One spec file per test case: tests/{externalId}.spec.ts (lowercase)`;
+- One spec file per test case: tests/{externalId}.spec.ts (lowercase externalId)`;
 
 export function buildPlaywrightUserPrompt(input: {
   baseUrl: string;
@@ -162,5 +184,5 @@ INCLUDE TEST DATA: ${input.options.includeTestData}
 TEST CASES:
 ${cases}
 
-Return JSON with testFiles, pageObjects (if POM), and testData.`;
+Return JSON with specPath, specContent, pageObjectPath, pageObjectContent, and testData.`;
 }

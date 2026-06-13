@@ -51,6 +51,14 @@ export class GeminiProvider implements IAiProvider {
       `${this.baseUrl}/models/${encodeURIComponent(options.model)}` +
       `:generateContent?key=${encodeURIComponent(this.apiKey)}`;
 
+    const generationConfig: Record<string, unknown> = {
+      temperature: 0.2,
+      maxOutputTokens: options.maxTokens ?? 16384,
+    };
+    if (options.jsonMode !== false) {
+      generationConfig.responseMimeType = 'application/json';
+    }
+
     const data = await this.request<{
       candidates?: Array<{
         content?: { parts?: Array<{ text?: string }> };
@@ -59,11 +67,7 @@ export class GeminiProvider implements IAiProvider {
     }>('POST', url, {
       systemInstruction: { parts: [{ text: options.system }] },
       contents: [{ role: 'user', parts: [{ text: options.prompt }] }],
-      generationConfig: {
-        responseMimeType: 'application/json',
-        temperature: 0.2,
-        maxOutputTokens: options.maxTokens ?? 16384,
-      },
+      generationConfig,
     });
 
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text;

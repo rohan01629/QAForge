@@ -66,3 +66,7 @@ export declare enum TestCaseCoverageDepth {
     STANDARD = "STANDARD",
     COMPREHENSIVE = "COMPREHENSIVE"
 }
+export declare enum GenerationCountMode {
+    AUTO = "AUTO",
+    CUSTOM = "CUSTOM"
+}

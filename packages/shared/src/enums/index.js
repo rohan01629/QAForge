@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.TestCaseCoverageDepth = exports.StorageBackend = exports.ScriptLanguage = exports.LogLevel = exports.ExecutionJobStatus = exports.Severity = exports.Priority = exports.TestCaseType = exports.AiRequestStatus = exports.AiRequestType = exports.UserRole = void 0;
+exports.GenerationCountMode = exports.TestCaseCoverageDepth = exports.StorageBackend = exports.ScriptLanguage = exports.LogLevel = exports.ExecutionJobStatus = exports.Severity = exports.Priority = exports.TestCaseType = exports.AiRequestStatus = exports.AiRequestType = exports.UserRole = void 0;
 var UserRole;
 (function (UserRole) {
     UserRole["ADMIN"] = "ADMIN";
@@ -80,4 +80,9 @@ var TestCaseCoverageDepth;
     TestCaseCoverageDepth["STANDARD"] = "STANDARD";
     TestCaseCoverageDepth["COMPREHENSIVE"] = "COMPREHENSIVE";
 })(TestCaseCoverageDepth || (exports.TestCaseCoverageDepth = TestCaseCoverageDepth = {}));
+var GenerationCountMode;
+(function (GenerationCountMode) {
+    GenerationCountMode["AUTO"] = "AUTO";
+    GenerationCountMode["CUSTOM"] = "CUSTOM";
+})(GenerationCountMode || (exports.GenerationCountMode = GenerationCountMode = {}));
 //# sourceMappingURL=index.js.map

@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { kaneaiApi } from '../api-client/kaneai';
 import { sleep } from '@qaforge/shared';
-import { AiRequestStatus, TestCaseCoverageDepth } from '@qaforge/shared';
+import { AiRequestStatus, GenerationCountMode, TestCaseCoverageDepth } from '@qaforge/shared';
 
 export function useProjects() {
   return useQuery({
@@ -57,6 +57,8 @@ export function useGenerateTestCases(projectId: string | null) {
       businessRequirements?: string;
       model?: string;
       coverageDepth?: TestCaseCoverageDepth;
+      countMode?: GenerationCountMode;
+      targetCount?: number;
     }) => {
       if (!projectId) throw new Error('Select a project first');
       const initiated = await kaneaiApi.generateTestCases(projectId, body);

@@ -6,7 +6,12 @@ import {
 } from '@nestjs/common';
 import { AiRequestType } from '@prisma/client';
 import type { GenerateTestCasesInput, GeneratedTestCase } from '@qaforge/shared';
-import { sleep, TestCaseCoverageDepth, TestCaseType } from '@qaforge/shared';
+import {
+  GenerationCountMode,
+  sleep,
+  TestCaseCoverageDepth,
+  TestCaseType,
+} from '@qaforge/shared';
 import { ProjectsService } from '../../../projects/projects.service';
 import {
   AI_PROVIDER,
@@ -17,9 +22,17 @@ import { ModelRouterService } from '../../infrastructure/services/model-router.s
 import { PromptBuilderService } from '../../infrastructure/services/prompt-builder.service';
 import { ResponseParserService } from '../../infrastructure/services/response-parser.service';
 
-const BATCH_SIZE = 2;
+const TYPE_BATCH_SIZE = 2;
+const CASES_PER_BATCH = 10;
 const BATCH_MAX_TOKENS = 4096;
 const STANDARD_MAX_TOKENS = 8192;
+
+type BatchPlan = {
+  types: TestCaseType[];
+  targetCount?: number;
+  index: number;
+  total: number;
+};
 
 @Injectable()
 export class GenerateTestCasesUseCase {
@@ -100,33 +113,30 @@ export class GenerateTestCasesUseCase {
     tokenCount: number;
   }> {
     const types = input.includeTypes ?? [];
-    const useBatches =
-      input.coverageDepth === TestCaseCoverageDepth.COMPREHENSIVE &&
-      types.length > BATCH_SIZE;
+    const plans = this.buildBatchPlans(input, types);
 
-    if (!useBatches) {
-      return this.generateSingleBatch(input, model, types);
+    if (plans.length <= 1) {
+      const plan = plans[0];
+      return this.generateSingleBatch(input, model, plan.types, plan);
     }
 
-    const batches = this.chunkTypes(types, BATCH_SIZE);
     const allCases: GeneratedTestCase[] = [];
     const rawParts: string[] = [];
     let tokenCount = 0;
 
-    this.logger.log(
-      `Comprehensive mode: generating ${batches.length} batches for Groq token limits`,
-    );
+    this.logger.log(`Generating ${plans.length} batches (${input.countMode})`);
 
-    for (let i = 0; i < batches.length; i++) {
+    for (let i = 0; i < plans.length; i++) {
       if (i > 0) {
         await sleep(4000);
       }
 
-      const batchTypes = batches[i];
-      const result = await this.generateSingleBatch(input, model, batchTypes, {
-        index: i + 1,
-        total: batches.length,
-      });
+      const result = await this.generateSingleBatch(
+        input,
+        model,
+        plans[i].types,
+        plans[i],
+      );
 
       allCases.push(...result.testCases);
       rawParts.push(result.rawResponse);
@@ -140,25 +150,81 @@ export class GenerateTestCasesUseCase {
     };
   }
 
+  private buildBatchPlans(
+    input: GenerateTestCasesInput,
+    types: TestCaseType[],
+  ): BatchPlan[] {
+    if (
+      input.countMode === GenerationCountMode.CUSTOM &&
+      input.targetCount != null
+    ) {
+      return this.planCustomCountBatches(input.targetCount, types);
+    }
+
+    const useTypeBatches =
+      input.coverageDepth === TestCaseCoverageDepth.COMPREHENSIVE &&
+      types.length > TYPE_BATCH_SIZE;
+
+    if (useTypeBatches) {
+      const chunks = this.chunkTypes(types, TYPE_BATCH_SIZE);
+      return chunks.map((chunk, i) => ({
+        types: chunk,
+        index: i + 1,
+        total: chunks.length,
+      }));
+    }
+
+    return [{ types, index: 1, total: 1 }];
+  }
+
+  private planCustomCountBatches(
+    targetCount: number,
+    types: TestCaseType[],
+  ): BatchPlan[] {
+    const totalBatches = Math.ceil(targetCount / CASES_PER_BATCH);
+    const plans: BatchPlan[] = [];
+    let remaining = targetCount;
+
+    for (let i = 0; i < totalBatches; i++) {
+      const count = Math.min(CASES_PER_BATCH, remaining);
+      const typeStart = (i * TYPE_BATCH_SIZE) % types.length;
+      const batchTypes = types.slice(typeStart, typeStart + TYPE_BATCH_SIZE);
+      plans.push({
+        types: batchTypes.length > 0 ? batchTypes : types,
+        targetCount: count,
+        index: i + 1,
+        total: totalBatches,
+      });
+      remaining -= count;
+    }
+
+    return plans;
+  }
+
   private async generateSingleBatch(
     input: GenerateTestCasesInput,
     model: string,
     types: TestCaseType[],
-    batch?: { index: number; total: number },
+    batch: BatchPlan,
   ): Promise<{
     testCases: GeneratedTestCase[];
     rawResponse: string;
     tokenCount: number;
   }> {
-    const { system, prompt } = batch
-      ? this.promptBuilder.buildTestCasePrompt(input, {
-          index: batch.index,
-          total: batch.total,
-          types,
-        })
-      : this.promptBuilder.buildTestCasePrompt({ ...input, includeTypes: types });
+    const { system, prompt } =
+      batch.total > 1 || batch.targetCount != null
+        ? this.promptBuilder.buildTestCasePrompt(input, {
+            index: batch.index,
+            total: batch.total,
+            types,
+            targetCount: batch.targetCount,
+          })
+        : this.promptBuilder.buildTestCasePrompt({ ...input, includeTypes: types });
 
-    const maxTokens = batch ? BATCH_MAX_TOKENS : STANDARD_MAX_TOKENS;
+    const maxTokens =
+      batch.total > 1 || batch.targetCount != null
+        ? BATCH_MAX_TOKENS
+        : STANDARD_MAX_TOKENS;
 
     let result = await this.callWithRateLimitRetry({
       model,

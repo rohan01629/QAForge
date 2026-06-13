@@ -77,3 +77,9 @@ export enum TestCaseCoverageDepth {
   STANDARD = 'STANDARD',
   COMPREHENSIVE = 'COMPREHENSIVE',
 }
+
+/** Auto = use coverage presets; Custom = user-defined target count. */
+export enum GenerationCountMode {
+  AUTO = 'AUTO',
+  CUSTOM = 'CUSTOM',
+}

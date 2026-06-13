@@ -8,7 +8,9 @@ export declare function buildTestCaseUserPrompt(input: {
     batch?: {
         index: number;
         total: number;
+        targetCount?: number;
     };
+    targetCount?: number;
 }): string;
 export declare const PLAYWRIGHT_SYSTEM_PROMPT = "You are an expert Playwright automation engineer.\nGenerate production-ready Playwright TypeScript tests using Page Object Model.\nAlways respond with valid JSON only \u2014 no markdown fences.\n\nOutput schema:\n{\n  \"name\": \"Test suite name\",\n  \"testFiles\": {\n    \"tests/example.spec.ts\": \"full file content\"\n  },\n  \"pageObjects\": {\n    \"pages/ExamplePage.ts\": \"full file content\"\n  },\n  \"testData\": {\n    \"key\": \"value\"\n  },\n  \"configSnippet\": \"optional playwright.config.ts snippet\"\n}\n\nRules:\n- Use @playwright/test imports\n- Include meaningful assertions (expect)\n- Use Page Object Model when requested\n- Test files must be runnable with npx playwright test\n- Use the provided baseUrl via page.goto or config\n- Keep code concise \u2014 avoid long comments and boilerplate\n- One spec file per test case: tests/{externalId}.spec.ts (lowercase)";
 export declare function buildPlaywrightUserPrompt(input: {

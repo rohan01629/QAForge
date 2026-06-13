@@ -59,7 +59,9 @@ export class GeneratePlaywrightUseCase {
       input.model,
     );
 
-    const mapped = this.mapTestCases(testCases);
+    const mapped = this.mapTestCases(
+      this.orderTestCases(testCases, input.testCaseIds),
+    );
     const { prompt } = this.promptBuilder.buildPlaywrightPrompt(input, mapped);
 
     const aiRequest = await this.repository.create({
@@ -88,7 +90,9 @@ export class GeneratePlaywrightUseCase {
       where: { id: { in: input.testCaseIds }, projectId: aiRequest.projectId },
     });
 
-    const mapped = this.mapTestCases(testCases);
+    const mapped = this.mapTestCases(
+      this.orderTestCases(testCases, input.testCaseIds),
+    );
     const start = Date.now();
 
     try {
@@ -156,23 +160,37 @@ export class GeneratePlaywrightUseCase {
         system,
         prompt,
         maxTokens: PLAYWRIGHT_MAX_TOKENS,
+        jsonMode: false,
       });
 
       let parsed: PlaywrightAiOutput;
       try {
         parsed = this.responseParser.parsePlaywright(result.response);
-      } catch {
+      } catch (parseError) {
         const fallbackModel = this.modelRouter.fallbackModel(
           AiRequestType.PLAYWRIGHT_GENERATION,
         );
-        this.logger.warn(`Retrying Playwright gen with: ${fallbackModel}`);
-        result = await this.callWithRateLimitRetry({
-          model: fallbackModel,
-          system,
-          prompt,
-          maxTokens: PLAYWRIGHT_MAX_TOKENS,
-        });
-        parsed = this.responseParser.parsePlaywright(result.response);
+        this.logger.warn(`Playwright parse failed — retrying with: ${fallbackModel}`);
+        try {
+          result = await this.callWithRateLimitRetry({
+            model: fallbackModel,
+            system,
+            prompt,
+            maxTokens: PLAYWRIGHT_MAX_TOKENS,
+            jsonMode: false,
+          });
+          parsed = this.responseParser.parsePlaywright(result.response);
+        } catch (retryError) {
+          const message =
+            retryError instanceof Error ? retryError.message : String(retryError);
+          const salvaged = this.responseParser.salvageGroqPlaywright(message);
+          if (salvaged) {
+            this.logger.warn('Recovered Playwright output from Groq failed_generation');
+            parsed = salvaged;
+          } else {
+            throw parseError;
+          }
+        }
       }
 
       outputs.push(parsed);
@@ -217,11 +235,25 @@ export class GeneratePlaywrightUseCase {
     system: string;
     prompt: string;
     maxTokens: number;
+    jsonMode?: boolean;
   }) {
     try {
       return await this.aiProvider.generate(options);
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
+      if (message.includes('json_validate_failed')) {
+        const salvaged = this.responseParser.salvageGroqPlaywright(message);
+        if (salvaged) {
+          this.logger.warn('Recovered Playwright output from Groq failed_generation');
+          return {
+            response: JSON.stringify(salvaged),
+            evalCount: 0,
+            totalDurationMs: 0,
+          };
+        }
+        this.logger.warn('Groq JSON validation failed — retrying without json mode');
+        return await this.aiProvider.generate({ ...options, jsonMode: false });
+      }
       if (message.includes('rate_limit') || message.includes('413')) {
         this.logger.warn('Groq token limit hit — waiting 10s and retrying');
         await sleep(10_000);
@@ -232,6 +264,13 @@ export class GeneratePlaywrightUseCase {
       }
       throw error;
     }
+  }
+
+  private orderTestCases(testCases: TestCase[], ids: string[]): TestCase[] {
+    const byId = new Map(testCases.map((tc) => [tc.id, tc]));
+    return ids
+      .map((id) => byId.get(id))
+      .filter((tc): tc is TestCase => tc != null);
   }
 
   private mapTestCases(testCases: TestCase[]): MappedTestCase[] {

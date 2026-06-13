@@ -59,6 +59,9 @@ export function PlaywrightGenerator({
 
       <div>
         <h3 className="mb-2 text-sm font-medium">Select Test Cases</h3>
+        <p className="mb-2 text-xs text-muted-foreground">
+          One Playwright script is generated per selected test case.
+        </p>
         {isLoading && <p className="text-sm text-muted-foreground">Loading...</p>}
         {!isLoading && testCases?.length === 0 && (
           <p className="text-sm text-muted-foreground">
@@ -96,10 +99,10 @@ export function PlaywrightGenerator({
         </p>
       )}
 
-      {generate.isPending && selected.length > 1 && (
+      {generate.isPending && selected.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          Generating scripts one test case at a time — may take{' '}
-          {selected.length * 30}–{selected.length * 60} seconds.
+          Generating {selected.length} script(s) from selected test cases — may
+          take {selected.length * 30}–{selected.length * 60} seconds.
         </p>
       )}
 
@@ -113,7 +116,7 @@ export function PlaywrightGenerator({
       >
         {generate.isPending
           ? 'Generating Playwright scripts...'
-          : 'Generate Playwright Scripts'}
+          : `Generate Playwright Scripts${selected.length > 0 ? ` (${selected.length})` : ''}`}
       </button>
 
       {script && (

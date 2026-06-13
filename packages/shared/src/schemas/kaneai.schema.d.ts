@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AiRequestType, Priority, TestCaseCoverageDepth, TestCaseType } from '../enums';
+import { AiRequestType, GenerationCountMode, Priority, TestCaseCoverageDepth, TestCaseType } from '../enums';
 export declare const testCaseStepSchema: z.ZodObject<{
     action: z.ZodString;
     expected: z.ZodString;
@@ -11,26 +11,50 @@ export declare const testCaseStepSchema: z.ZodObject<{
     expected: string;
 }>;
 export type TestCaseStep = z.infer<typeof testCaseStepSchema>;
-export declare const generateTestCasesInputSchema: z.ZodObject<{
+export declare const generateTestCasesInputSchema: z.ZodEffects<z.ZodObject<{
     userStory: z.ZodString;
     acceptanceCriteria: z.ZodArray<z.ZodString, "many">;
     businessRequirements: z.ZodOptional<z.ZodString>;
     model: z.ZodOptional<z.ZodString>;
     coverageDepth: z.ZodDefault<z.ZodOptional<z.ZodNativeEnum<typeof TestCaseCoverageDepth>>>;
+    countMode: z.ZodDefault<z.ZodOptional<z.ZodNativeEnum<typeof GenerationCountMode>>>;
+    targetCount: z.ZodOptional<z.ZodNumber>;
     includeTypes: z.ZodDefault<z.ZodOptional<z.ZodArray<z.ZodNativeEnum<typeof TestCaseType>, "many">>>;
 }, "strip", z.ZodTypeAny, {
     userStory: string;
     acceptanceCriteria: string[];
     coverageDepth: TestCaseCoverageDepth;
+    countMode: GenerationCountMode;
     includeTypes: TestCaseType[];
     businessRequirements?: string | undefined;
     model?: string | undefined;
+    targetCount?: number | undefined;
 }, {
     userStory: string;
     acceptanceCriteria: string[];
     businessRequirements?: string | undefined;
     model?: string | undefined;
     coverageDepth?: TestCaseCoverageDepth | undefined;
+    countMode?: GenerationCountMode | undefined;
+    targetCount?: number | undefined;
+    includeTypes?: TestCaseType[] | undefined;
+}>, {
+    userStory: string;
+    acceptanceCriteria: string[];
+    coverageDepth: TestCaseCoverageDepth;
+    countMode: GenerationCountMode;
+    includeTypes: TestCaseType[];
+    businessRequirements?: string | undefined;
+    model?: string | undefined;
+    targetCount?: number | undefined;
+}, {
+    userStory: string;
+    acceptanceCriteria: string[];
+    businessRequirements?: string | undefined;
+    model?: string | undefined;
+    coverageDepth?: TestCaseCoverageDepth | undefined;
+    countMode?: GenerationCountMode | undefined;
+    targetCount?: number | undefined;
     includeTypes?: TestCaseType[] | undefined;
 }>;
 export type GenerateTestCasesInput = z.infer<typeof generateTestCasesInputSchema>;

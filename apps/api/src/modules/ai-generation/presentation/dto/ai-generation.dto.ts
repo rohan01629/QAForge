@@ -1,9 +1,12 @@
 import {
   IsArray,
   IsEnum,
+  IsInt,
   IsOptional,
   IsString,
   IsUrl,
+  Max,
+  Min,
   MinLength,
   IsUUID,
   IsBoolean,
@@ -11,7 +14,11 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { TestCaseCoverageDepth, TestCaseType } from '@qaforge/shared';
+import {
+  GenerationCountMode,
+  TestCaseCoverageDepth,
+  TestCaseType,
+} from '@qaforge/shared';
 
 export class GenerateTestCasesDto {
   @ApiProperty()
@@ -48,6 +55,25 @@ export class GenerateTestCasesDto {
   @IsOptional()
   @IsEnum(TestCaseCoverageDepth)
   coverageDepth?: TestCaseCoverageDepth;
+
+  @ApiPropertyOptional({
+    enum: GenerationCountMode,
+    default: GenerationCountMode.AUTO,
+  })
+  @IsOptional()
+  @IsEnum(GenerationCountMode)
+  countMode?: GenerationCountMode;
+
+  @ApiPropertyOptional({
+    description: 'Exact number of test cases when countMode is CUSTOM (1–200)',
+    minimum: 1,
+    maximum: 200,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  targetCount?: number;
 }
 
 export class PlaywrightOptionsDto {

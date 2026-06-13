@@ -47,19 +47,23 @@ export class OpenAiCompatibleProvider implements IAiProvider {
     }
 
     const start = Date.now();
-    const data = await this.request<{
-      choices?: Array<{ message?: { content?: string } }>;
-      usage?: { completion_tokens?: number };
-    }>('POST', `${this.baseUrl}/chat/completions`, {
+    const body: Record<string, unknown> = {
       model: options.model,
       messages: [
         { role: 'system', content: options.system },
         { role: 'user', content: options.prompt },
       ],
-      response_format: { type: 'json_object' },
       temperature: 0.2,
       max_tokens: options.maxTokens ?? 16384,
-    });
+    };
+    if (options.jsonMode !== false) {
+      body.response_format = { type: 'json_object' };
+    }
+
+    const data = await this.request<{
+      choices?: Array<{ message?: { content?: string } }>;
+      usage?: { completion_tokens?: number };
+    }>('POST', `${this.baseUrl}/chat/completions`, body);
 
     const content = data.choices?.[0]?.message?.content;
     if (!content) {

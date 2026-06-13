@@ -41,8 +41,24 @@ Quality rules (always apply):
 - Include combinatorial scenarios: cross valid/invalid inputs with UI states, user actions, and data conditions
 - Cover alternate flows, error handling, cancel/dismiss paths, and confirmation dialogs
 - Follow the COVERAGE REQUIREMENTS section in the user message exactly — never stop at the minimum if more scenarios exist`;
-function coverageRequirements(depth, includeTypes, batch) {
+function coverageRequirements(depth, includeTypes, batch, customTotal) {
     const types = includeTypes.join(', ');
+    if (customTotal != null && batch?.targetCount != null) {
+        return `COVERAGE REQUIREMENTS (CUSTOM COUNT — batch ${batch.index}/${batch.total}):
+- Generate EXACTLY ${batch.targetCount} test cases in this batch (${customTotal} total requested)
+- Use ONLY these types in this batch: ${types}
+- Each test case: 3–8 step/expected pairs with strict 1:1 mapping
+- Cover diverse scenarios — do NOT duplicate titles or steps from prior batches
+- Use externalId TC-001, TC-002, … within this batch only`;
+    }
+    if (customTotal != null) {
+        return `COVERAGE REQUIREMENTS (CUSTOM COUNT):
+- Generate EXACTLY ${customTotal} test cases total
+- Requested types: ${types}
+- Distribute cases across all types proportionally
+- Each test case: 3–8 step/expected pairs with strict 1:1 mapping
+- Maximize scenario diversity — combinations, edge cases, negative paths`;
+    }
     if (depth === 'COMPREHENSIVE' && batch) {
         return `COVERAGE REQUIREMENTS (COMPREHENSIVE — batch ${batch.index}/${batch.total}):
 - Generate ONLY test cases of these types: ${types}
@@ -79,7 +95,7 @@ ACCEPTANCE CRITERIA:
 ${ac}
 
 ${input.businessRequirements ? `BUSINESS REQUIREMENTS:\n${input.businessRequirements}\n` : ''}
-${coverageRequirements(depth, input.includeTypes, input.batch)}
+${coverageRequirements(depth, input.includeTypes, input.batch, input.targetCount)}
 
 Return JSON with a "testCases" array containing ALL required cases for this request.`;
 }
