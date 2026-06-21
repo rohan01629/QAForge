@@ -1,9 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import {
+  automationScriptOutputSchema,
+  normalizeAutomationScriptRaw,
   playwrightAiOutputSchema,
   testCasesAiOutputSchema,
 } from '@qaforge/shared';
-import type { PlaywrightAiOutput, TestCasesAiOutput } from '@qaforge/shared';
+import type { AutomationScriptOutput, PlaywrightAiOutput, TestCasesAiOutput } from '@qaforge/shared';
 
 @Injectable()
 export class ResponseParserService {
@@ -27,6 +29,33 @@ export class ResponseParserService {
       );
     }
     return result.data;
+  }
+
+  parseAutomationScript(raw: string): AutomationScriptOutput {
+    const json = normalizeAutomationScriptRaw(this.extractJson(raw));
+    const result = automationScriptOutputSchema.safeParse(json);
+    if (!result.success) {
+      throw new BadRequestException(
+        `Invalid automation script AI response: ${result.error.message}`,
+      );
+    }
+    return result.data;
+  }
+
+  salvageGroqAutomationScript(errorMessage: string): AutomationScriptOutput | null {
+    const jsonStart = errorMessage.indexOf('{');
+    if (jsonStart < 0) return null;
+
+    try {
+      const payload = JSON.parse(errorMessage.slice(jsonStart)) as {
+        error?: { failed_generation?: string };
+      };
+      const failed = payload.error?.failed_generation;
+      if (typeof failed !== 'string') return null;
+      return this.parseAutomationScript(failed);
+    } catch {
+      return null;
+    }
   }
 
   /** Try to recover Playwright JSON from Groq json_validate_failed errors. */

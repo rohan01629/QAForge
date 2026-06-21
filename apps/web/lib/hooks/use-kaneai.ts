@@ -89,6 +89,35 @@ export function useGeneratePlaywright(projectId: string | null) {
   });
 }
 
+export function useGenerateAutomationScript(projectId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: {
+      tool: string;
+      language: string;
+      testCases: Array<{
+        testCaseId: string;
+        title: string;
+        precondition?: string;
+        steps: string[];
+        expectedResult: string;
+        testData?: string;
+      }>;
+      model?: string;
+    }) => {
+      if (!projectId) throw new Error('Select a project first');
+      const initiated = await kaneaiApi.generateAutomationScript(
+        projectId,
+        body,
+      );
+      return pollAiRequest(initiated.aiRequestId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['ai-history', projectId] });
+    },
+  });
+}
+
 export function useCreateProject() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -19,6 +19,7 @@ enum UserRole {
 enum AiRequestType {
   TEST_CASE_GENERATION
   PLAYWRIGHT_GENERATION
+  AUTOMATION_SCRIPT_GENERATION
   BUG_REPORT_GENERATION
 }
 
@@ -75,6 +76,12 @@ enum LogLevel {
 
 enum ScriptLanguage {
   TYPESCRIPT
+  JAVASCRIPT
+  PYTHON
+  JAVA
+  CSHARP
+  RUBY
+  PHP
 }
 
 enum StorageBackend {
@@ -163,6 +170,8 @@ model AiRequest {
   rawResponse    String?         @map("raw_response") @db.Text
   parsedResponse Json?           @map("parsed_response")
   inputPayload   Json            @map("input_payload")
+  selectedTool   String?         @map("selected_tool")
+  selectedLanguage String?       @map("selected_language")
   tokenCount     Int?            @map("token_count")
   latencyMs      Int?            @map("latency_ms")
   errorMessage   String?         @map("error_message") @db.Text
@@ -213,9 +222,14 @@ model GeneratedScript {
   framework     String         @default("playwright")
   pageObjects   Json?          @map("page_objects")
   testFiles     Json           @map("test_files")
-  testData      Json?          @map("test_data")
-  configSnippet String?        @map("config_snippet") @db.Text
-  version       Int            @default(1)
+  testData         Json?          @map("test_data")
+  configSnippet    String?        @map("config_snippet") @db.Text
+  scenarioSummary  String?        @map("scenario_summary") @db.Text
+  dependencies     String?        @db.Text
+  folderStructure  String?        @map("folder_structure") @db.Text
+  runCommand       String?        @map("run_command") @db.Text
+  notes            String?        @db.Text
+  version          Int            @default(1)
   createdAt     DateTime       @default(now()) @map("created_at")
 
   project   Project    @relation(fields: [projectId], references: [id])

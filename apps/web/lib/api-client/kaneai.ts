@@ -1,5 +1,6 @@
 import type {
   AiRequestDetailDto,
+  GenerateAutomationScriptResponse,
   GeneratePlaywrightResponse,
   GenerateTestCasesResponse,
   PaginatedResponse,
@@ -48,6 +49,27 @@ export const kaneaiApi = {
   ) =>
     apiClient.post<GeneratePlaywrightResponse>(
       `/projects/${projectId}/ai/playwright`,
+      body,
+    ),
+
+  generateAutomationScript: (
+    projectId: string,
+    body: {
+      tool: string;
+      language: string;
+      testCases: Array<{
+        testCaseId: string;
+        title: string;
+        precondition?: string;
+        steps: string[];
+        expectedResult: string;
+        testData?: string;
+      }>;
+      model?: string;
+    },
+  ) =>
+    apiClient.post<GenerateAutomationScriptResponse>(
+      `/projects/${projectId}/ai/generate-script`,
       body,
     ),
 

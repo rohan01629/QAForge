@@ -76,6 +76,11 @@ export class GetAiRequestUseCase {
       testFiles: script.testFiles as Record<string, string>,
       testData: script.testData as Record<string, unknown> | null,
       configSnippet: script.configSnippet,
+      scenarioSummary: script.scenarioSummary,
+      dependencies: script.dependencies,
+      folderStructure: script.folderStructure,
+      runCommand: script.runCommand,
+      notes: script.notes,
       version: script.version,
       createdAt: script.createdAt.toISOString(),
     };

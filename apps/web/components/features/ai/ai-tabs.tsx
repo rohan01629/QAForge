@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 
 const tabs = [
   { id: 'generate', label: 'Generate Test Cases' },
-  { id: 'playwright', label: 'Playwright Scripts' },
+  { id: 'scripts', label: 'Automation Scripts' },
   { id: 'history', label: 'History' },
 ] as const;
 

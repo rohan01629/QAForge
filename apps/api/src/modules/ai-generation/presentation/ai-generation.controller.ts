@@ -10,11 +10,13 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AiRequestType } from '@prisma/client';
-import type { GeneratePlaywrightInput, GenerateTestCasesInput } from '@qaforge/shared';
+import type { GenerateAutomationScriptInput, GeneratePlaywrightInput, GenerateTestCasesInput } from '@qaforge/shared';
 import {
+  generateAutomationScriptInputSchema,
   generatePlaywrightInputSchema,
   generateTestCasesInputSchema,
 } from '@qaforge/shared';
+import { GenerateAutomationScriptUseCase } from '../application/use-cases/generate-automation-script.use-case';
 import { GeneratePlaywrightUseCase } from '../application/use-cases/generate-playwright.use-case';
 import { GenerateTestCasesUseCase } from '../application/use-cases/generate-test-cases.use-case';
 import {
@@ -22,6 +24,7 @@ import {
   ListAiHistoryUseCase,
 } from '../application/use-cases/get-ai-request.use-case';
 import {
+  GenerateAutomationScriptDto,
   GeneratePlaywrightDto,
   GenerateTestCasesDto,
 } from './dto/ai-generation.dto';
@@ -32,6 +35,7 @@ export class AiGenerationController {
   constructor(
     private readonly generateTestCases: GenerateTestCasesUseCase,
     private readonly generatePlaywright: GeneratePlaywrightUseCase,
+    private readonly generateAutomationScript: GenerateAutomationScriptUseCase,
     private readonly getAiRequest: GetAiRequestUseCase,
     private readonly listAiHistory: ListAiHistoryUseCase,
   ) {}
@@ -46,6 +50,23 @@ export class AiGenerationController {
     const input = generateTestCasesInputSchema.parse(dto) as GenerateTestCasesInput;
     const result = await this.generateTestCases.initiate(projectId, input);
     this.generateTestCases.processInBackground(result.aiRequestId, input);
+    return result;
+  }
+
+  @Post('projects/:projectId/ai/generate-script')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: 'Generate automation script from test cases (Playwright or Selenium)',
+  })
+  async createAutomationScript(
+    @Param('projectId') projectId: string,
+    @Body() dto: GenerateAutomationScriptDto,
+  ) {
+    const input = generateAutomationScriptInputSchema.parse(
+      dto,
+    ) as GenerateAutomationScriptInput;
+    const result = await this.generateAutomationScript.initiate(projectId, input);
+    this.generateAutomationScript.processInBackground(result.aiRequestId, input);
     return result;
   }
 

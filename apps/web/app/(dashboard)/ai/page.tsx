@@ -2,7 +2,7 @@
 
 import { AiHistoryPanel } from '@/components/features/ai/ai-history';
 import { AiTabs, type AiTab } from '@/components/features/ai/ai-tabs';
-import { PlaywrightGenerator } from '@/components/features/ai/playwright-generator';
+import { AutomationScriptGenerator } from '@/components/features/ai/automation-script-generator';
 import { ProjectSelector } from '@/components/features/ai/project-selector';
 import { TestCaseResults } from '@/components/features/ai/test-case-results';
 import { UserStoryForm } from '@/components/features/ai/user-story-form';
@@ -28,7 +28,7 @@ export default function AiStudioPage() {
       <div>
         <h1 className="text-3xl font-bold">AI Studio</h1>
         <p className="text-muted-foreground">
-          KaneAI — generate test cases and Playwright automation from user stories
+          KaneAI — generate test cases and multi-tool automation scripts from user stories
         </p>
       </div>
 
@@ -40,7 +40,7 @@ export default function AiStudioPage() {
       <AiTabs active={tab} onChange={setTab} />
 
       {tab === 'generate' && (
-        <div className="grid gap-8 lg:grid-cols-2">
+        <div className="space-y-8">
           <UserStoryForm
             projectId={projectId}
             onComplete={setLastResult}
@@ -49,8 +49,8 @@ export default function AiStudioPage() {
         </div>
       )}
 
-      {tab === 'playwright' && (
-        <PlaywrightGenerator
+      {tab === 'scripts' && (
+        <AutomationScriptGenerator
           projectId={projectId}
           onComplete={setLastResult}
         />

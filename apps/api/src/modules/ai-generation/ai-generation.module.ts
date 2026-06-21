@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ProjectsModule } from '../projects/projects.module';
 import { AI_PROVIDER } from './domain/ports/ai-provider.port';
+import { GenerateAutomationScriptUseCase } from './application/use-cases/generate-automation-script.use-case';
 import { GeneratePlaywrightUseCase } from './application/use-cases/generate-playwright.use-case';
 import { GenerateTestCasesUseCase } from './application/use-cases/generate-test-cases.use-case';
 import {
@@ -32,6 +33,7 @@ import { AiGenerationController } from './presentation/ai-generation.controller'
     ResponseParserService,
     GenerateTestCasesUseCase,
     GeneratePlaywrightUseCase,
+    GenerateAutomationScriptUseCase,
     GetAiRequestUseCase,
     ListAiHistoryUseCase,
   ],

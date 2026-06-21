@@ -21,11 +21,13 @@ import { AiRequestRepository } from '../../infrastructure/repositories/ai-reques
 import { ModelRouterService } from '../../infrastructure/services/model-router.service';
 import { PromptBuilderService } from '../../infrastructure/services/prompt-builder.service';
 import { ResponseParserService } from '../../infrastructure/services/response-parser.service';
+import { generateWithGroqRetry } from '../../infrastructure/services/groq-retry.util';
 
 const TYPE_BATCH_SIZE = 2;
-const CASES_PER_BATCH = 10;
+const CASES_PER_BATCH = 5;
 const BATCH_MAX_TOKENS = 4096;
 const STANDARD_MAX_TOKENS = 8192;
+const BATCH_DELAY_MS = 8000;
 
 type BatchPlan = {
   types: TestCaseType[];
@@ -128,7 +130,7 @@ export class GenerateTestCasesUseCase {
 
     for (let i = 0; i < plans.length; i++) {
       if (i > 0) {
-        await sleep(4000);
+        await sleep(BATCH_DELAY_MS);
       }
 
       const result = await this.generateSingleBatch(
@@ -263,20 +265,11 @@ export class GenerateTestCasesUseCase {
     prompt: string;
     maxTokens: number;
   }) {
-    try {
-      return await this.aiProvider.generate(options);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : '';
-      if (message.includes('rate_limit') || message.includes('413')) {
-        this.logger.warn('Groq token limit hit — waiting 10s and retrying');
-        await sleep(10_000);
-        return await this.aiProvider.generate({
-          ...options,
-          maxTokens: Math.floor(options.maxTokens * 0.75),
-        });
-      }
-      throw error;
-    }
+    return generateWithGroqRetry(
+      this.aiProvider,
+      options,
+      (msg) => this.logger.warn(msg),
+    );
   }
 
   private chunkTypes(types: TestCaseType[], size: number): TestCaseType[][] {

@@ -70,8 +70,33 @@ export interface GeneratedScriptDto {
   testFiles: Record<string, string>;
   testData: Record<string, unknown> | null;
   configSnippet: string | null;
+  scenarioSummary: string | null;
+  dependencies: string | null;
+  folderStructure: string | null;
+  runCommand: string | null;
+  notes: string | null;
   version: number;
   createdAt: string;
+}
+
+export interface AutomationScriptResponseDto {
+  tool: string;
+  language: string;
+  scenarioSummary: string;
+  dependencies: string;
+  folderStructure: string;
+  script: string;
+  pageObjectCode: string | null;
+  testData: string | null;
+  setupCommands: string | null;
+  runCommand: string;
+  notes: string;
+}
+
+export interface GenerateAutomationScriptResponse {
+  aiRequestId: string;
+  status: AiRequestStatus;
+  pollUrl: string;
 }
 
 export interface AiRequestSummaryDto {

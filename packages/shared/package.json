@@ -25,6 +25,10 @@
     "./prompts": {
       "types": "./dist/prompts/index.d.ts",
       "default": "./dist/prompts/index.js"
+    },
+    "./config/automationTools.config": {
+      "types": "./dist/config/automationTools.config.d.ts",
+      "default": "./dist/config/automationTools.config.js"
     }
   },
   "scripts": {
@@ -32,7 +36,8 @@
     "dev": "tsc --watch",
     "clean": "rimraf dist",
     "typecheck": "tsc --noEmit",
-    "lint": "echo \"lint: not configured yet\""
+    "lint": "echo \"lint: not configured yet\"",
+    "test": "vitest run"
   },
   "dependencies": {
     "zod": "^3.25.67"
@@ -40,6 +45,7 @@
   "devDependencies": {
     "@types/node": "^22.15.32",
     "rimraf": "^6.0.1",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vitest": "^2.1.9"
   }
 }

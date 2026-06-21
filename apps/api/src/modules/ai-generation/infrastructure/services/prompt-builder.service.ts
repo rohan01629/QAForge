@@ -1,12 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import type { GenerateAutomationScriptInput, GeneratePlaywrightInput, GenerateTestCasesInput } from '@qaforge/shared';
 import {
+  buildAutomationScriptUserPrompt,
+  buildAutomationScriptSystemPrompt,
   buildPlaywrightUserPrompt,
   buildTestCaseUserPrompt,
   PLAYWRIGHT_SYSTEM_PROMPT,
   TEST_CASE_SYSTEM_PROMPT,
 } from '@qaforge/shared';
-import type { GeneratePlaywrightInput, GenerateTestCasesInput } from '@qaforge/shared';
 import { TestCaseCoverageDepth } from '@qaforge/shared';
+import type { AutomationToolId } from '@qaforge/shared';
 
 @Injectable()
 export class PromptBuilderService {
@@ -64,6 +67,22 @@ export class PromptBuilderService {
         baseUrl: input.baseUrl,
         testCases,
         options,
+        batch,
+      }),
+    };
+  }
+
+  buildAutomationScriptPrompt(
+    input: GenerateAutomationScriptInput,
+    batch?: { index: number; total: number },
+  ): { system: string; prompt: string } {
+    const tool = input.tool as AutomationToolId;
+    return {
+      system: buildAutomationScriptSystemPrompt(tool),
+      prompt: buildAutomationScriptUserPrompt({
+        tool,
+        language: input.language,
+        testCases: input.testCases,
         batch,
       }),
     };

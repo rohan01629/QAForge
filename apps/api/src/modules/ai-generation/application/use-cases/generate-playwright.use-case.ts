@@ -18,6 +18,7 @@ import { AiRequestRepository } from '../../infrastructure/repositories/ai-reques
 import { ModelRouterService } from '../../infrastructure/services/model-router.service';
 import { PromptBuilderService } from '../../infrastructure/services/prompt-builder.service';
 import { ResponseParserService } from '../../infrastructure/services/response-parser.service';
+import { generateWithGroqRetry } from '../../infrastructure/services/groq-retry.util';
 
 const PLAYWRIGHT_MAX_TOKENS = 4096;
 
@@ -145,7 +146,7 @@ export class GeneratePlaywrightUseCase {
 
     for (let i = 0; i < mapped.length; i++) {
       if (i > 0) {
-        await sleep(4000);
+        await sleep(8000);
       }
 
       const batchCases = [mapped[i]];
@@ -254,13 +255,12 @@ export class GeneratePlaywrightUseCase {
         this.logger.warn('Groq JSON validation failed — retrying without json mode');
         return await this.aiProvider.generate({ ...options, jsonMode: false });
       }
-      if (message.includes('rate_limit') || message.includes('413')) {
-        this.logger.warn('Groq token limit hit — waiting 10s and retrying');
-        await sleep(10_000);
-        return await this.aiProvider.generate({
-          ...options,
-          maxTokens: Math.floor(options.maxTokens * 0.75),
-        });
+      if (message.includes('rate_limit') || message.includes('413') || message.includes('429')) {
+        return generateWithGroqRetry(
+          this.aiProvider,
+          options,
+          (msg) => this.logger.warn(msg),
+        );
       }
       throw error;
     }

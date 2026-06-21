@@ -1,4 +1,5 @@
 import {
+  ArrayMinSize,
   IsArray,
   IsEnum,
   IsInt,
@@ -118,4 +119,62 @@ export class GeneratePlaywrightDto {
   @ValidateNested()
   @Type(() => PlaywrightOptionsDto)
   options?: PlaywrightOptionsDto;
+}
+
+export class AutomationTestCaseDto {
+  @ApiProperty({ example: 'TC-001' })
+  @IsString()
+  @MinLength(1)
+  testCaseId!: string;
+
+  @ApiProperty()
+  @IsString()
+  @MinLength(1)
+  title!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  precondition?: string;
+
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @IsString({ each: true })
+  @ArrayMinSize(1)
+  steps!: string[];
+
+  @ApiProperty()
+  @IsString()
+  @MinLength(1)
+  expectedResult!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  testData?: string;
+}
+
+export class GenerateAutomationScriptDto {
+  @ApiProperty({ enum: ['playwright', 'selenium'] })
+  @IsString()
+  tool!: string;
+
+  @ApiProperty({
+    example: 'typescript',
+    description: 'typescript | javascript | python | java | csharp | ruby | php',
+  })
+  @IsString()
+  language!: string;
+
+  @ApiProperty({ type: [AutomationTestCaseDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => AutomationTestCaseDto)
+  testCases!: AutomationTestCaseDto[];
+
+  @ApiPropertyOptional({ example: 'llama-3.3-70b-versatile' })
+  @IsOptional()
+  @IsString()
+  model?: string;
 }

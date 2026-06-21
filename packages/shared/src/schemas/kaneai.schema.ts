@@ -62,25 +62,58 @@ function normalizeTestCaseRaw(raw: unknown): unknown {
   if (!raw || typeof raw !== 'object') return raw;
   const tc = raw as Record<string, unknown>;
 
+  const topLevelExpected =
+    typeof tc.expectedResult === 'string'
+      ? tc.expectedResult
+      : typeof tc.expectedResults === 'string'
+        ? tc.expectedResults
+        : null;
+
   if (Array.isArray(tc.steps) && tc.steps.length > 0) {
     const first = tc.steps[0];
-    if (typeof first === 'string' && Array.isArray(tc.expectedResults)) {
+
+    if (typeof first === 'string') {
       const actions = tc.steps as string[];
-      const expecteds = tc.expectedResults as string[];
+      let expecteds: string[] = [];
+
+      if (Array.isArray(tc.expectedResults)) {
+        expecteds = (tc.expectedResults as string[]).map(String);
+      } else if (topLevelExpected) {
+        expecteds = splitNumberedLines(topLevelExpected);
+      }
+
       tc.steps = actions.map((action, i) => ({
-        action,
-        expected: expecteds[i] ?? '',
+        action: action.replace(/^\d+\.\s*/, '').trim(),
+        expected: (expecteds[i] ?? '').trim(),
       }));
       delete tc.expectedResults;
+      delete tc.expectedResult;
     } else if (first && typeof first === 'object') {
-      tc.steps = (tc.steps as Record<string, unknown>[]).map((s) => ({
-        action: String(s.action ?? s.step ?? ''),
-        expected: String(s.expected ?? s.expectedResult ?? ''),
-      }));
+      tc.steps = (tc.steps as Record<string, unknown>[]).map((s, i) => {
+        const expectedFromStep = String(
+          s.expected ?? s.expectedResult ?? s.result ?? '',
+        ).trim();
+        const expectedLines = topLevelExpected
+          ? splitNumberedLines(topLevelExpected)
+          : [];
+        return {
+          action: String(s.action ?? s.step ?? '').trim(),
+          expected: expectedFromStep || (expectedLines[i] ?? '').trim(),
+        };
+      });
+      delete tc.expectedResult;
+      delete tc.expectedResults;
     }
   }
 
   return tc;
+}
+
+function splitNumberedLines(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.replace(/^\d+\.\s*/, '').trim())
+    .filter(Boolean);
 }
 
 export const generatedTestCaseSchema = z
@@ -89,7 +122,7 @@ export const generatedTestCaseSchema = z
     title: z.string(),
     type: z.nativeEnum(TestCaseType),
     precondition: z.string().optional().nullable(),
-    steps: z.array(testCaseStepSchema).min(1),
+    steps: z.array(testCaseStepSchema).min(2, 'Each test case needs at least 2 step/expected pairs'),
     priority: z.nativeEnum(Priority),
     tags: z.array(z.string()).optional().default([]),
   }))

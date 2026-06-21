@@ -113,7 +113,10 @@ ${ac}
 ${input.businessRequirements ? `BUSINESS REQUIREMENTS:\n${input.businessRequirements}\n` : ''}
 ${coverageRequirements(depth, input.includeTypes, input.batch, input.targetCount)}
 
-Return JSON with a "testCases" array containing ALL required cases for this request.`;
+Return JSON with a "testCases" array containing ALL required cases for this request.
+
+REMINDER: Every test case MUST have steps as [{ "action", "expected" }, ...] with the SAME count.
+Example for 4 actions → exactly 4 expected results (not one combined paragraph).`;
 }
 
 export const PLAYWRIGHT_SYSTEM_PROMPT = `You are an expert Playwright automation engineer.

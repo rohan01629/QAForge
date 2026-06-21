@@ -8,30 +8,16 @@ interface TestCaseResultsProps {
 }
 
 function formatTestCasesForCopy(testCases: TestCaseDto[]): string {
-  return testCases
-    .map((tc) => {
-      const steps = tc.steps
-        .map((s, i) => `${i + 1}. ${s.action}`)
-        .join('\n');
-      const expected = tc.steps
-        .map((s, i) => `${i + 1}. ${s.expected}`)
-        .join('\n');
-
-      return [
-        `${tc.externalId}: ${tc.title}`,
-        `Type: ${tc.type} | Priority: ${tc.priority}`,
-        tc.precondition ? `Precondition: ${tc.precondition}` : null,
-        '',
-        'Steps:',
-        steps,
-        '',
-        'Expected:',
-        expected,
-      ]
-        .filter((line) => line !== null)
-        .join('\n');
-    })
-    .join('\n\n' + '─'.repeat(40) + '\n\n');
+  const header = ['Test Title', 'Test Steps', 'Expected Result'].join('\t');
+  const rows = testCases.map((tc) => {
+    const title = `${tc.externalId} ${tc.type}: ${tc.title}`;
+    const steps = tc.steps.map((s, i) => `${i + 1}. ${s.action}`).join('\n');
+    const expected = tc.steps
+      .map((s, i) => `${i + 1}. ${s.expected}`)
+      .join('\n');
+    return [title, steps, expected].join('\t');
+  });
+  return [header, ...rows].join('\n');
 }
 
 export function TestCaseResults({ testCases }: TestCaseResultsProps) {
@@ -52,9 +38,14 @@ export function TestCaseResults({ testCases }: TestCaseResultsProps) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-lg font-semibold">
-          Generated Test Cases ({testCases.length})
-        </h3>
+        <div>
+          <h3 className="text-lg font-semibold">
+            Generated Test Cases ({testCases.length})
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            Each row shows matching step/expected pairs (1:1 mapping).
+          </p>
+        </div>
         <button
           type="button"
           onClick={handleCopyAll}
@@ -63,40 +54,56 @@ export function TestCaseResults({ testCases }: TestCaseResultsProps) {
           {copied ? 'Copied!' : 'Copy all test cases'}
         </button>
       </div>
+
       <div className="overflow-x-auto rounded-lg border border-border">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[720px] border-collapse text-sm">
           <thead className="bg-muted/50">
             <tr>
-              <th className="px-4 py-2 text-left">ID</th>
-              <th className="px-4 py-2 text-left">Title</th>
-              <th className="px-4 py-2 text-left">Type</th>
-              <th className="px-4 py-2 text-left">Priority</th>
-              <th className="px-4 py-2 text-left">Steps</th>
-              <th className="px-4 py-2 text-left">Expected</th>
+              <th className="w-[28%] border border-border px-3 py-2 text-left font-semibold">
+                Test Title
+              </th>
+              <th className="w-[36%] border border-border px-3 py-2 text-left font-semibold">
+                Test Steps
+              </th>
+              <th className="w-[36%] border border-border px-3 py-2 text-left font-semibold">
+                Expected Result
+              </th>
             </tr>
           </thead>
           <tbody>
             {testCases.map((tc) => (
-              <tr key={tc.id} className="border-t border-border align-top">
-                <td className="px-4 py-2 font-mono text-xs">{tc.externalId}</td>
-                <td className="px-4 py-2 font-medium">{tc.title}</td>
-                <td className="px-4 py-2">
-                  <span className="rounded bg-muted px-2 py-0.5 text-xs">
-                    {tc.type}
-                  </span>
+              <tr key={tc.id} className="align-top">
+                <td className="border border-border px-3 py-3">
+                  <p className="font-medium">{tc.title}</p>
+                  <p className="mt-1 font-mono text-xs text-muted-foreground">
+                    {tc.externalId}
+                  </p>
+                  <p className="mt-1 text-xs">
+                    <span className="rounded bg-muted px-1.5 py-0.5">{tc.type}</span>
+                    {' · '}
+                    {tc.priority}
+                  </p>
+                  {tc.precondition ? (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Pre: {tc.precondition}
+                    </p>
+                  ) : null}
                 </td>
-                <td className="px-4 py-2">{tc.priority}</td>
-                <td className="max-w-sm px-4 py-2">
-                  <ol className="list-decimal space-y-1 pl-4">
+                <td className="border border-border px-3 py-3">
+                  <ol className="list-decimal space-y-2 pl-5">
                     {tc.steps.map((step, i) => (
-                      <li key={i}>{step.action}</li>
+                      <li key={i} className="leading-snug">
+                        {step.action}
+                      </li>
                     ))}
                   </ol>
                 </td>
-                <td className="max-w-sm px-4 py-2 text-muted-foreground">
-                  <ol className="list-decimal space-y-1 pl-4">
+                <td className="border border-border px-3 py-3">
+                  <ol className="list-decimal space-y-2 pl-5">
                     {tc.steps.map((step, i) => (
-                      <li key={i}>{step.expected}</li>
+                      <li key={i} className="leading-snug text-muted-foreground">
+                        {step.expected}
+                      </li>
                     ))}
                   </ol>
                 </td>

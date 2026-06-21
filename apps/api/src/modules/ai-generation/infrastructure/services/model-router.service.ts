@@ -30,7 +30,10 @@ export class ModelRouterService {
   fallbackModel(type: AiRequestType): string {
     const provider = this.aiProviderResolver.getActiveProviderName();
 
-    if (type === AiRequestType.PLAYWRIGHT_GENERATION) {
+    if (
+      type === AiRequestType.PLAYWRIGHT_GENERATION ||
+      type === AiRequestType.AUTOMATION_SCRIPT_GENERATION
+    ) {
       return this.config.get<string>(`ai.${provider}.fallbackModel`) ??
         this.config.get<string>('ollama.fallbackModel') ??
         'deepseek-coder';
@@ -80,7 +83,10 @@ export class ModelRouterService {
   }
 
   private defaultForType(type: AiRequestType, provider: AiProviderName): string {
-    if (type === AiRequestType.PLAYWRIGHT_GENERATION) {
+    if (
+      type === AiRequestType.PLAYWRIGHT_GENERATION ||
+      type === AiRequestType.AUTOMATION_SCRIPT_GENERATION
+    ) {
       return (
         this.config.get<string>(`ai.${provider}.codeModel`) ??
         this.config.get<string>('ollama.codeModel') ??

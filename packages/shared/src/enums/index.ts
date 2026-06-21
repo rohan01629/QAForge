@@ -8,6 +8,7 @@ export enum UserRole {
 export enum AiRequestType {
   TEST_CASE_GENERATION = 'TEST_CASE_GENERATION',
   PLAYWRIGHT_GENERATION = 'PLAYWRIGHT_GENERATION',
+  AUTOMATION_SCRIPT_GENERATION = 'AUTOMATION_SCRIPT_GENERATION',
   BUG_REPORT_GENERATION = 'BUG_REPORT_GENERATION',
 }
 
@@ -64,6 +65,28 @@ export enum LogLevel {
 
 export enum ScriptLanguage {
   TYPESCRIPT = 'TYPESCRIPT',
+  JAVASCRIPT = 'JAVASCRIPT',
+  PYTHON = 'PYTHON',
+  JAVA = 'JAVA',
+  CSHARP = 'CSHARP',
+  RUBY = 'RUBY',
+  PHP = 'PHP',
+}
+
+/** Slug used in API requests (lowercase). */
+export enum AutomationLanguageSlug {
+  TYPESCRIPT = 'typescript',
+  JAVASCRIPT = 'javascript',
+  PYTHON = 'python',
+  JAVA = 'java',
+  CSHARP = 'csharp',
+  RUBY = 'ruby',
+  PHP = 'php',
+}
+
+export enum AutomationToolSlug {
+  PLAYWRIGHT = 'playwright',
+  SELENIUM = 'selenium',
 }
 
 export enum StorageBackend {

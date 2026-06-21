@@ -22,6 +22,8 @@ export class AiRequestRepository {
     model: string;
     prompt: string;
     inputPayload: Prisma.InputJsonValue;
+    selectedTool?: string;
+    selectedLanguage?: string;
   }): Promise<AiRequest> {
     return this.prisma.aiRequest.create({
       data: {
@@ -149,10 +151,17 @@ export class AiRequestRepository {
     projectId: string;
     aiRequestId: string;
     name: string;
+    framework?: string;
+    language?: GeneratedScript['language'];
     pageObjects?: Prisma.InputJsonValue;
     testFiles: Prisma.InputJsonValue;
     testData?: Prisma.InputJsonValue;
     configSnippet?: string;
+    scenarioSummary?: string;
+    dependencies?: string;
+    folderStructure?: string;
+    runCommand?: string;
+    notes?: string;
   }): Promise<GeneratedScript> {
     return this.prisma.generatedScript.create({ data });
   }
