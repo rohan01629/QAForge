@@ -13,3 +13,22 @@ export {
   type AutomationToolId,
   type AutomationLanguageId,
 } from './config/automationTools.config';
+export {
+  EXECUTION_FRAMEWORKS,
+  EXECUTION_FRAMEWORK_IDS,
+  EXECUTION_QUEUE_NAME,
+  EXECUTION_LOG_CHANNEL_PREFIX,
+  EXECUTION_BROWSER_CHANNEL_PREFIX,
+  EXECUTION_CREDS_KEY_PREFIX,
+  executionCredsRedisKey,
+  executionBrowserRedisChannel,
+  cdpPortForJob,
+  getFrameworkConfig,
+  listFrameworks,
+  detectSeleniumFrameworkId,
+  type ExecutionFrameworkId,
+  type ExecutionFrameworkConfig,
+  type FrameworkLanguage,
+  type ExecutionJobCredentials,
+  type BrowserFrameMessage,
+} from './config/frameworks.config';

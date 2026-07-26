@@ -43,9 +43,12 @@ export class GeneratePlaywrightUseCase {
     @Inject(AI_PROVIDER) private readonly aiProvider: IAiProvider,
   ) {}
 
-  async initiate(projectId: string, input: GeneratePlaywrightInput) {
-    await this.projectsService.findOne(projectId);
-    const user = await this.projectsService.ensureDefaultUser();
+  async initiate(
+    projectId: string,
+    userId: string,
+    input: GeneratePlaywrightInput,
+  ) {
+    await this.projectsService.assertUserAccess(projectId, userId);
 
     const testCases = await this.prisma.testCase.findMany({
       where: { id: { in: input.testCaseIds }, projectId },
@@ -67,7 +70,7 @@ export class GeneratePlaywrightUseCase {
 
     const aiRequest = await this.repository.create({
       projectId,
-      userId: user.id,
+      userId,
       type: AiRequestType.PLAYWRIGHT_GENERATION,
       model,
       prompt,

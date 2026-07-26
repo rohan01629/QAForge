@@ -1,11 +1,114 @@
 import type {
   AiRequestStatus,
   AiRequestType,
+  ArtifactType,
+  ExecutionJobStatus,
   Priority,
   ScriptLanguage,
   TestCaseType,
+  UserRole,
 } from '../enums';
 import type { GeneratedTestCase, PlaywrightAiOutput } from '../schemas/kaneai.schema';
+
+export interface UserDto {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: UserRole;
+  createdAt: string;
+}
+
+export interface AuthTokensDto {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: string;
+}
+
+export interface AuthResponseDto {
+  user: UserDto;
+  tokens: AuthTokensDto;
+}
+
+export interface ExecutionFrameworkOptionDto {
+  id: string;
+  label: string;
+  family: string;
+  language: string;
+  browsers: string[];
+  defaultBrowser: string;
+}
+
+export interface ExecutionLogDto {
+  id: string;
+  sequence: number;
+  level: string;
+  source: string;
+  message: string;
+  timestamp: string;
+}
+
+export interface ExecutionArtifactDto {
+  id: string;
+  artifactType: ArtifactType;
+  path: string;
+  fileName: string | null;
+  sizeBytes: number | null;
+  downloadUrl: string;
+}
+
+export interface ExecutionReportDto {
+  id: string;
+  totalTests: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+  flaky: number;
+  durationMs: number;
+  htmlReportPath: string | null;
+  jsonReportPath: string | null;
+  tracePath: string | null;
+  videoPath: string | null;
+  screenshotFolder: string | null;
+  summary: Record<string, unknown> | null;
+}
+
+export interface ExecutionJobSummaryDto {
+  id: string;
+  projectId: string;
+  name: string;
+  framework: string;
+  status: ExecutionJobStatus;
+  browser: string | null;
+  environment: string | null;
+  headless: boolean;
+  startedAt: string | null;
+  completedAt: string | null;
+  durationMs: number | null;
+  createdAt: string;
+  passed: number | null;
+  failed: number | null;
+  skipped: number | null;
+}
+
+export interface ExecutionJobDetailDto extends ExecutionJobSummaryDto {
+  workerId: string | null;
+  containerId: string | null;
+  errorMessage: string | null;
+  timeoutSeconds: number;
+  extraArgs: string | null;
+  streamUrl: string;
+  report: ExecutionReportDto | null;
+  artifacts: ExecutionArtifactDto[];
+  recentLogs: ExecutionLogDto[];
+}
+
+export interface CreateExecutionResponseDto {
+  jobId: string;
+  status: ExecutionJobStatus;
+  streamUrl: string;
+  statusUrl: string;
+}
 
 export interface PaginationMeta {
   page: number;

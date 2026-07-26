@@ -29,6 +29,10 @@
     "./config/automationTools.config": {
       "types": "./dist/config/automationTools.config.d.ts",
       "default": "./dist/config/automationTools.config.js"
+    },
+    "./config/frameworks.config": {
+      "types": "./dist/config/frameworks.config.d.ts",
+      "default": "./dist/config/frameworks.config.js"
     }
   },
   "scripts": {

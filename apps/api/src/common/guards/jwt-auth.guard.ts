@@ -1,3 +1,5 @@
-// JWT auth guard — implementation in Phase 0 Sprint 1
+import { AuthGuard } from '@nestjs/passport';
+import { Injectable } from '@nestjs/common';
 
-export class JwtAuthGuard {}
+@Injectable()
+export class JwtAuthGuard extends AuthGuard('jwt') {}

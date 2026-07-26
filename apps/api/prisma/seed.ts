@@ -1,14 +1,17 @@
 import { PrismaClient } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
 async function main() {
+  const passwordHash = await bcrypt.hash('DevPass123!', 12);
+
   const user = await prisma.user.upsert({
     where: { email: 'dev@qaforge.local' },
-    update: {},
+    update: { passwordHash },
     create: {
       email: 'dev@qaforge.local',
-      passwordHash: 'dev-mode-no-password',
+      passwordHash,
       firstName: 'Dev',
       lastName: 'User',
     },
@@ -26,7 +29,12 @@ async function main() {
     },
   });
 
-  console.log('Seed complete:', { userId: user.id, projectId: project.id });
+  console.log('Seed complete:', {
+    userId: user.id,
+    email: user.email,
+    password: 'DevPass123!',
+    projectId: project.id,
+  });
 }
 
 main()

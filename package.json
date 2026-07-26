@@ -7,6 +7,7 @@
     "dev": "pnpm --filter @qaforge/web dev",
     "dev:web": "pnpm --filter @qaforge/web dev",
     "dev:api": "pnpm --filter @qaforge/api dev",
+    "dev:worker": "pnpm --filter @qaforge/worker dev",
     "dev:all": "turbo run dev --parallel",
     "build": "turbo run build",
     "lint": "turbo run lint",

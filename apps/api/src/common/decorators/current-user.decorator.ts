@@ -1,8 +1,9 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
+import type { AuthUser } from '../../modules/identity/jwt.strategy';
 
-// @CurrentUser() param decorator — full implementation in Phase 0 Sprint 1
 export const CurrentUser = createParamDecorator(
-  (_data: unknown, _ctx: ExecutionContext) => {
-    return null;
+  (_data: unknown, ctx: ExecutionContext): AuthUser => {
+    const request = ctx.switchToHttp().getRequest<{ user: AuthUser }>();
+    return request.user;
   },
 );

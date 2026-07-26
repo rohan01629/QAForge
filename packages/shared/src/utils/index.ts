@@ -9,3 +9,4 @@ export function sleep(ms: number): Promise<void> {
 export * from './test-case-steps';
 export * from './automation-language';
 export * from './manual-test-cases';
+export * from './storage-path';

@@ -55,16 +55,28 @@ enum Severity {
 }
 
 enum ExecutionJobStatus {
+  PENDING
   QUEUED
   ASSIGNED
   PREPARING
   INSTALLING
   RUNNING
   COLLECTING
+  PASSED
   COMPLETED
   FAILED
   CANCELLED
   TIMEOUT
+}
+
+enum ArtifactType {
+  HTML_REPORT
+  JSON_REPORT
+  SCREENSHOT
+  VIDEO
+  TRACE
+  LOG
+  OTHER
 }
 
 enum LogLevel {
@@ -243,12 +255,19 @@ model ExecutionJob {
   id             String             @id @default(uuid())
   projectId      String             @map("project_id")
   userId         String             @map("user_id")
-  status         ExecutionJobStatus @default(QUEUED)
+  name           String             @default("Execution")
+  framework      String             @default("playwright")
+  status         ExecutionJobStatus @default(PENDING)
   queueJobId     String?            @map("queue_job_id")
   workerId       String?            @map("worker_id")
   containerId    String?            @map("container_id")
   projectZipPath String             @map("project_zip_path")
   branch         String?
+  browser        String?            @default("chromium")
+  environment    String?            @default("local")
+  baseUrl        String?            @map("base_url")
+  headless       Boolean            @default(true)
+  extraArgs      String?            @map("extra_args")
   playwrightArgs String?            @map("playwright_args")
   nodeVersion    String             @default("20") @map("node_version")
   timeoutSeconds Int                @default(3600) @map("timeout_seconds")
@@ -258,10 +277,11 @@ model ExecutionJob {
   errorMessage   String?            @map("error_message") @db.Text
   createdAt      DateTime           @default(now()) @map("created_at")
 
-  project Project          @relation(fields: [projectId], references: [id])
-  user    User             @relation(fields: [userId], references: [id])
-  logs    ExecutionLog[]
-  report  ExecutionReport?
+  project   Project              @relation(fields: [projectId], references: [id])
+  user      User                 @relation(fields: [userId], references: [id])
+  logs      ExecutionLog[]
+  report    ExecutionReport?
+  artifacts ExecutionArtifact[]
 
   @@index([projectId, status])
   @@index([status, createdAt])
@@ -285,22 +305,40 @@ model ExecutionLog {
 }
 
 model ExecutionReport {
-  id             String         @id @default(uuid())
-  jobId          String         @unique @map("job_id")
-  totalTests     Int            @default(0) @map("total_tests")
-  passed         Int            @default(0)
-  failed         Int            @default(0)
-  skipped        Int            @default(0)
-  flaky          Int            @default(0)
-  durationMs     Int            @default(0) @map("duration_ms")
-  htmlReportPath String?        @map("html_report_path")
-  jsonReportPath String?        @map("json_report_path")
-  storageBackend StorageBackend @default(LOCAL) @map("storage_backend")
-  artifacts      Json           @default("[]")
-  summary        Json?
-  createdAt      DateTime       @default(now()) @map("created_at")
+  id               String         @id @default(uuid())
+  jobId            String         @unique @map("job_id")
+  totalTests       Int            @default(0) @map("total_tests")
+  passed           Int            @default(0)
+  failed           Int            @default(0)
+  skipped          Int            @default(0)
+  flaky            Int            @default(0)
+  durationMs       Int            @default(0) @map("duration_ms")
+  htmlReportPath   String?        @map("html_report_path")
+  jsonReportPath   String?        @map("json_report_path")
+  tracePath        String?        @map("trace_path")
+  videoPath        String?        @map("video_path")
+  screenshotFolder String?        @map("screenshot_folder")
+  storageBackend   StorageBackend @default(LOCAL) @map("storage_backend")
+  artifacts        Json           @default("[]")
+  summary          Json?
+  createdAt        DateTime       @default(now()) @map("created_at")
 
   job ExecutionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
   @@map("execution_reports")
+}
+
+model ExecutionArtifact {
+  id           String       @id @default(uuid())
+  jobId        String       @map("job_id")
+  artifactType ArtifactType @map("artifact_type")
+  path         String
+  fileName     String?      @map("file_name")
+  sizeBytes    Int?         @map("size_bytes")
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  job ExecutionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, artifactType])
+  @@map("execution_artifacts")
 }

@@ -44,16 +44,30 @@ export enum Severity {
 }
 
 export enum ExecutionJobStatus {
+  PENDING = 'PENDING',
   QUEUED = 'QUEUED',
   ASSIGNED = 'ASSIGNED',
   PREPARING = 'PREPARING',
   INSTALLING = 'INSTALLING',
   RUNNING = 'RUNNING',
   COLLECTING = 'COLLECTING',
+  /** Successful run (preferred terminal success state). */
+  PASSED = 'PASSED',
+  /** Legacy success alias — treat same as PASSED in UI. */
   COMPLETED = 'COMPLETED',
   FAILED = 'FAILED',
   CANCELLED = 'CANCELLED',
   TIMEOUT = 'TIMEOUT',
+}
+
+export enum ArtifactType {
+  HTML_REPORT = 'HTML_REPORT',
+  JSON_REPORT = 'JSON_REPORT',
+  SCREENSHOT = 'SCREENSHOT',
+  VIDEO = 'VIDEO',
+  TRACE = 'TRACE',
+  LOG = 'LOG',
+  OTHER = 'OTHER',
 }
 
 export enum LogLevel {

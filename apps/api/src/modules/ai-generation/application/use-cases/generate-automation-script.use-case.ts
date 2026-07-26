@@ -41,9 +41,12 @@ export class GenerateAutomationScriptUseCase {
     @Inject(AI_PROVIDER) private readonly aiProvider: IAiProvider,
   ) {}
 
-  async initiate(projectId: string, input: GenerateAutomationScriptInput) {
-    await this.projectsService.findOne(projectId);
-    const user = await this.projectsService.ensureDefaultUser();
+  async initiate(
+    projectId: string,
+    userId: string,
+    input: GenerateAutomationScriptInput,
+  ) {
+    await this.projectsService.assertUserAccess(projectId, userId);
 
     const model = this.modelRouter.resolveModel(
       AiRequestType.AUTOMATION_SCRIPT_GENERATION,
@@ -54,7 +57,7 @@ export class GenerateAutomationScriptUseCase {
 
     const aiRequest = await this.repository.create({
       projectId,
-      userId: user.id,
+      userId,
       type: AiRequestType.AUTOMATION_SCRIPT_GENERATION,
       model,
       prompt,

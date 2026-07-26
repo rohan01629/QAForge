@@ -80,15 +80,41 @@ pnpm db:seed
 ### 6. Run development servers
 
 ```bash
-pnpm dev:api   # API on http://localhost:3001/v1
-pnpm dev:web   # Web on http://localhost:3000
+pnpm --filter @qaforge/shared build
+pnpm dev:api      # API on http://localhost:3001/v1
+pnpm dev:worker  # Worker on http://localhost:3002 (requires Docker Desktop)
+pnpm dev:web     # Web on http://localhost:3000
 ```
 
 | Service | URL |
 |---------|-----|
-| Web     | http://localhost:3000/ai |
+| Web     | http://localhost:3000 |
+| Login   | http://localhost:3000/login |
+| Register | http://localhost:3000/register |
+| AI Studio | http://localhost:3000/ai |
+| Execution Center | http://localhost:3000/executions |
 | API     | http://localhost:3001/v1 |
+| Worker  | http://localhost:3002 |
 | Prisma Studio | `pnpm --filter @qaforge/api exec prisma studio` → http://localhost:5555 |
+
+### Auth (login / signup)
+
+Each user is stored in PostgreSQL (`users` table) with a unique email and bcrypt-hashed password.
+
+| Endpoint | Description |
+|----------|-------------|
+| `POST /v1/auth/register` | Create account + default project |
+| `POST /v1/auth/login` | Sign in → JWT access + refresh tokens |
+| `POST /v1/auth/refresh` | Rotate tokens |
+| `POST /v1/auth/logout` | Revoke refresh token |
+| `GET /v1/auth/me` | Current user (Bearer token) |
+
+Seeded demo user after `pnpm db:seed`:
+
+- **Email:** `dev@qaforge.local`
+- **Password:** `DevPass123!`
+
+Protected routes (projects, AI, test cases, executions) require `Authorization: Bearer <accessToken>`.
 
 ## Phase 1 — KaneAI (AI Studio)
 
@@ -140,12 +166,21 @@ Scripts are generated **only from test cases** — not from user stories.
 2. **Automation Scripts** — select project test cases OR paste manual cases → multi-tool scripts
 3. **History** — all AI generations
 
+## Phase 2 — Execution Engine
+
+See [docs/PHASE2_EXECUTION.md](./docs/PHASE2_EXECUTION.md).
+
+Upload a Playwright/Selenium project ZIP → BullMQ queue → Docker worker → live SSE logs → HTML reports & artifacts.
+
+Framework images/commands are configured in `packages/shared/src/config/frameworks.config.ts` (no hardcoded runner logic).
+
 ## Scripts
 
 | Command | Description |
 |---------|-------------|
 | `pnpm dev:web` | Start Next.js frontend |
 | `pnpm dev:api` | Start NestJS API |
+| `pnpm dev:worker` | Start execution worker (BullMQ + Docker) |
 | `pnpm build` | Build all apps and packages |
 | `pnpm test` | Run tests (shared package: vitest) |
 | `pnpm docker:up` | Start Docker infrastructure |
@@ -158,8 +193,9 @@ Scripts are generated **only from test cases** — not from user stories.
 | Phase | Focus | Status |
 |-------|-------|--------|
 | Phase 0 | Monorepo scaffolding | Complete |
-| Phase 1 | KaneAI Clone (AI test + script generation) | In progress |
-| Phase 2 | HyperExecute Clone (Docker execution) | Planned |
+| Phase 1 | KaneAI Clone (AI test + script generation) | Complete |
+| Phase 2 | HyperExecute Clone (Docker execution) | Complete |
+| Phase 3 | Multi-worker / cloud scaling | Planned |
 
 ## License
 

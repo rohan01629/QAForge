@@ -49,9 +49,12 @@ export class GenerateTestCasesUseCase {
     @Inject(AI_PROVIDER) private readonly aiProvider: IAiProvider,
   ) {}
 
-  async initiate(projectId: string, input: GenerateTestCasesInput) {
-    await this.projectsService.findOne(projectId);
-    const user = await this.projectsService.ensureDefaultUser();
+  async initiate(
+    projectId: string,
+    userId: string,
+    input: GenerateTestCasesInput,
+  ) {
+    await this.projectsService.assertUserAccess(projectId, userId);
     const model = this.modelRouter.resolveModel(
       AiRequestType.TEST_CASE_GENERATION,
       input.model,
@@ -60,7 +63,7 @@ export class GenerateTestCasesUseCase {
 
     const aiRequest = await this.repository.create({
       projectId,
-      userId: user.id,
+      userId,
       type: AiRequestType.TEST_CASE_GENERATION,
       model,
       prompt,
