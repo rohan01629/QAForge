@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Fixture Travel — Hotels & Flights</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 0; background: #f4f7fb; color: #122; }
+      header { background: #0b3d91; color: #fff; padding: 1rem 1.5rem; }
+      nav a { color: #fff; margin-right: 1rem; }
+      main { max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+      .card { background: #fff; padding: 1.25rem; border: 1px solid #d7e0ef; border-radius: 8px; }
+      label { display: block; margin: 0.75rem 0 0.25rem; font-size: 0.9rem; }
+      input, button { font: inherit; padding: 0.5rem 0.75rem; }
+      button { background: #0b3d91; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+      .results a { display: block; margin: 0.75rem 0; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>Fixture Travel</strong>
+      <nav aria-label="Primary">
+        <a href="index.html">Hotels</a>
+        <a href="flights.html">Flights</a>
+        <a href="login.html">Login</a>
+      </nav>
+    </header>
+    <main>
+      <div class="card">
+        <h1>Search hotels</h1>
+        <p>Book a hotel for your trip — demo fixture for AI Explore.</p>
+        <form action="results.html" method="get">
+          <label for="city">Destination city</label>
+          <input id="city" name="city" data-testid="city" placeholder="City" value="Agra" />
+          <label for="checkin">Check-in</label>
+          <input id="checkin" name="checkin" type="date" value="2026-08-15" />
+          <label for="guests">Guests</label>
+          <input id="guests" name="guests" type="number" value="2" />
+          <p style="margin-top: 1rem">
+            <button type="submit" data-testid="search-hotels">Search hotels</button>
+          </p>
+        </form>
+      </div>
+    </main>
+  </body>
+</html>

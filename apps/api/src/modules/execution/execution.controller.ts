@@ -76,7 +76,7 @@ export class ExecutionController {
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
     summary:
-      'Enqueue execution from ZIP upload OR sourceUrl (GitHub/ZIP URL / sample:playwright)',
+      'Enqueue execution from ZIP upload OR sourceUrl (GitHub/ZIP URL / sample:playwright / sample:explore)',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -88,7 +88,16 @@ export class ExecutionController {
         sourceUrl: {
           type: 'string',
           description:
-            'ZIP URL, GitHub repo URL, or sample:playwright (alternative to file)',
+            'ZIP URL, GitHub repo URL, sample:playwright, or sample:explore (alternative to file)',
+        },
+        mode: {
+          type: 'string',
+          enum: ['scripted', 'explore'],
+          description: 'scripted (default) or AI explore',
+        },
+        exploreConfig: {
+          type: 'string',
+          description: 'JSON string of explore budgets (maxSteps, seedGoals, …)',
         },
         name: { type: 'string' },
         framework: { type: 'string' },

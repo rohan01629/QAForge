@@ -25,6 +25,14 @@ export const executionApi = {
       browser: string;
       headless: boolean;
       extraArgs?: string;
+      mode?: 'scripted' | 'explore';
+      exploreConfig?: {
+        maxSteps?: number;
+        maxDepth?: number;
+        seedGoals?: string[];
+        allowCheckout?: boolean;
+        strategy?: 'happy_path' | 'negative' | 'mixed';
+      };
       authUsername?: string;
       authPassword?: string;
     },
@@ -39,6 +47,10 @@ export const executionApi = {
     form.append('browser', input.browser);
     form.append('headless', String(input.headless));
     if (input.extraArgs) form.append('extraArgs', input.extraArgs);
+    if (input.mode) form.append('mode', input.mode);
+    if (input.exploreConfig) {
+      form.append('exploreConfig', JSON.stringify(input.exploreConfig));
+    }
     if (input.authUsername) form.append('authUsername', input.authUsername);
     if (input.authPassword) form.append('authPassword', input.authPassword);
 

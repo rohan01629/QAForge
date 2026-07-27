@@ -152,6 +152,29 @@ export class ContainerLifecycleService {
         );
       }
 
+      const exploreCfg = await this.jobCredentials.takeExploreConfig(jobId);
+      if (exploreCfg) {
+        if (exploreCfg.maxSteps != null) {
+          runEnv.EXPLORE_MAX_STEPS = String(exploreCfg.maxSteps);
+        }
+        if (exploreCfg.maxDepth != null) {
+          runEnv.EXPLORE_MAX_DEPTH = String(exploreCfg.maxDepth);
+        }
+        if (exploreCfg.seedGoals?.length) {
+          runEnv.EXPLORE_GOALS = exploreCfg.seedGoals.join('|');
+        }
+        runEnv.EXPLORE_ALLOW_CHECKOUT = exploreCfg.allowCheckout ? '1' : '0';
+        if (exploreCfg.strategy) {
+          runEnv.EXPLORE_STRATEGY = exploreCfg.strategy;
+        }
+        runEnv.EXPLORE_OUT_DIR = join(workspaceDir, 'test-results', 'explore');
+        await this.logs.info(
+          jobId,
+          'worker',
+          `AI Explore mode — maxSteps=${runEnv.EXPLORE_MAX_STEPS ?? '40'} allowCheckout=${runEnv.EXPLORE_ALLOW_CHECKOUT}`,
+        );
+      }
+
       let exitCode = 1;
 
       if (preferLocal && framework.family === 'playwright') {

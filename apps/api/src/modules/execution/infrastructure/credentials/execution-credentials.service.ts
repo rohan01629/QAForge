@@ -2,6 +2,8 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   executionCredsRedisKey,
+  executionExploreRedisKey,
+  type ExecutionExploreConfigPayload,
   type ExecutionJobCredentials,
 } from '@qaforge/shared';
 import IORedis from 'ioredis';
@@ -9,6 +11,7 @@ import IORedis from 'ioredis';
 /**
  * Stores per-run login secrets in Redis only (TTL).
  * Never write passwords to Prisma or API response DTOs.
+ * Also stores ephemeral explore budgets (non-secret).
  */
 @Injectable()
 export class ExecutionCredentialsService implements OnModuleDestroy {
@@ -34,8 +37,20 @@ export class ExecutionCredentialsService implements OnModuleDestroy {
     );
   }
 
+  async storeExploreConfig(
+    jobId: string,
+    explore: ExecutionExploreConfigPayload,
+    ttlSeconds: number,
+  ): Promise<void> {
+    const key = executionExploreRedisKey(jobId);
+    const ttl = Math.max(120, ttlSeconds + 300);
+    await this.redis.set(key, JSON.stringify(explore), 'EX', ttl);
+    this.logger.log(`Stored explore config for job ${jobId} (ttl=${ttl}s)`);
+  }
+
   async clear(jobId: string): Promise<void> {
     await this.redis.del(executionCredsRedisKey(jobId));
+    await this.redis.del(executionExploreRedisKey(jobId));
   }
 
   async onModuleDestroy() {

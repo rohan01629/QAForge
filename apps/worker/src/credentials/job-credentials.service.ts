@@ -1,6 +1,8 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import {
   executionCredsRedisKey,
+  executionExploreRedisKey,
+  type ExecutionExploreConfigPayload,
   type ExecutionJobCredentials,
 } from '@qaforge/shared';
 import IORedis from 'ioredis';
@@ -29,8 +31,23 @@ export class JobCredentialsService implements OnModuleDestroy {
     }
   }
 
+  async takeExploreConfig(
+    jobId: string,
+  ): Promise<ExecutionExploreConfigPayload | null> {
+    const key = executionExploreRedisKey(jobId);
+    const raw = await this.redis.get(key);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as ExecutionExploreConfigPayload;
+    } catch {
+      this.logger.warn(`Invalid explore config for job ${jobId}`);
+      return null;
+    }
+  }
+
   async clear(jobId: string): Promise<void> {
     await this.redis.del(executionCredsRedisKey(jobId));
+    await this.redis.del(executionExploreRedisKey(jobId));
   }
 
   async onModuleDestroy() {

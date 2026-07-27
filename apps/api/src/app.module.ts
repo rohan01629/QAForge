@@ -8,6 +8,7 @@ import { ProjectsModule } from './modules/projects/projects.module';
 import { AiGenerationModule } from './modules/ai-generation/ai-generation.module';
 import { TestDesignModule } from './modules/test-design/test-design.module';
 import { ExecutionModule } from './modules/execution/execution.module';
+import { AiExplorationModule } from './modules/ai-exploration/ai-exploration.module';
 import { ReportingModule } from './modules/reporting/reporting.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { PrismaModule } from './config/prisma/prisma.module';
@@ -25,6 +26,7 @@ import { PrismaModule } from './config/prisma/prisma.module';
     AiGenerationModule,
     TestDesignModule,
     ExecutionModule,
+    AiExplorationModule,
     ReportingModule,
     StorageModule,
   ],

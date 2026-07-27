@@ -1,6 +1,8 @@
 'use client';
 
 import { ProjectSelector } from '@/components/features/ai/project-selector';
+import { ExploreModePanel } from '@/components/features/execution/explore-mode-panel';
+import { ExploreSummaryCard } from '@/components/features/execution/explore-summary-card';
 import { LiveBrowserPanel } from '@/components/features/execution/live-browser-panel';
 import {
   ExecutionSummaryCards,
@@ -24,12 +26,20 @@ export function ExecutionCenter() {
   const [framework, setFramework] = useState('playwright');
   const [name, setName] = useState('Smoke run');
   const [environment, setEnvironment] = useState('local');
-  const [baseUrl, setBaseUrl] = useState('https://liveplus-qa.linqx.io/');
+  const [baseUrl, setBaseUrl] = useState('');
   const [browser, setBrowser] = useState('chromium');
   const [headless, setHeadless] = useState(true);
   const [file, setFile] = useState<File | null>(null);
   const [sourceUrl, setSourceUrl] = useState('sample:playwright');
   const [sourceMode, setSourceMode] = useState<'url' | 'zip'>('url');
+  const [runMode, setRunMode] = useState<'scripted' | 'explore'>('scripted');
+  const [exploreOptions, setExploreOptions] = useState({
+    maxSteps: 40,
+    maxDepth: 5,
+    seedGoalsText: '',
+    allowCheckout: false,
+    strategy: 'happy_path' as 'happy_path' | 'negative' | 'mixed',
+  });
   const [authUsername, setAuthUsername] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [pending, setPending] = useState(false);
@@ -119,10 +129,28 @@ export function ExecutionCenter() {
     return () => clearInterval(t);
   }, [activeJobId, refreshActive]);
 
+  const setMode = (mode: 'scripted' | 'explore') => {
+    setRunMode(mode);
+    if (mode === 'explore') {
+      setSourceUrl('sample:explore');
+      setSourceMode('url');
+      setFramework('playwright');
+      setBrowser('chromium');
+      setName('AI Explore run');
+    } else if (sourceUrl === 'sample:explore') {
+      setSourceUrl('sample:playwright');
+      setName('Smoke run');
+    }
+  };
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!projectId) {
       setError('Select a project');
+      return;
+    }
+    if (runMode === 'explore' && !baseUrl.trim()) {
+      setError('App URL is required for AI Explore');
       return;
     }
     if (sourceMode === 'zip' && !file) {
@@ -130,7 +158,7 @@ export function ExecutionCenter() {
       return;
     }
     if (sourceMode === 'url' && !sourceUrl.trim()) {
-      setError('Enter a project URL or use sample:playwright');
+      setError('Enter a project URL or use sample:playwright / sample:explore');
       return;
     }
     if (Boolean(authUsername.trim()) !== Boolean(authPassword)) {
@@ -140,6 +168,10 @@ export function ExecutionCenter() {
     setPending(true);
     setError(null);
     try {
+      const seedGoals = exploreOptions.seedGoalsText
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
       const result: CreateExecutionResponseDto = await executionApi.create(
         projectId,
         {
@@ -151,6 +183,17 @@ export function ExecutionCenter() {
           baseUrl: baseUrl.trim() || undefined,
           browser,
           headless,
+          mode: runMode,
+          exploreConfig:
+            runMode === 'explore'
+              ? {
+                  maxSteps: exploreOptions.maxSteps,
+                  maxDepth: exploreOptions.maxDepth,
+                  seedGoals: seedGoals.length ? seedGoals : undefined,
+                  allowCheckout: exploreOptions.allowCheckout,
+                  strategy: exploreOptions.strategy,
+                }
+              : undefined,
           authUsername: authUsername.trim() || undefined,
           authPassword: authPassword || undefined,
         },
@@ -171,7 +214,8 @@ export function ExecutionCenter() {
       <div>
         <h1 className="text-3xl font-bold">Execution Center</h1>
         <p className="text-muted-foreground">
-          Run Playwright or Selenium from a project URL (or built-in sample) in isolated Docker containers
+          Run Playwright or Selenium from a project URL (or built-in sample) in
+          isolated Docker containers
         </p>
       </div>
 
@@ -181,6 +225,31 @@ export function ExecutionCenter() {
         onSubmit={onSubmit}
         className="grid gap-4 rounded-lg border border-border p-6 lg:grid-cols-2"
       >
+        <div className="lg:col-span-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setMode('scripted')}
+            className={`rounded-md px-3 py-1.5 text-sm ${
+              runMode === 'scripted'
+                ? 'bg-primary text-primary-foreground'
+                : 'border border-border'
+            }`}
+          >
+            Scripted smoke
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('explore')}
+            className={`rounded-md px-3 py-1.5 text-sm ${
+              runMode === 'explore'
+                ? 'bg-primary text-primary-foreground'
+                : 'border border-border'
+            }`}
+          >
+            AI Explore
+          </button>
+        </div>
+
         <div>
           <label className="mb-1 block text-sm font-medium">Framework</label>
           <select
@@ -226,13 +295,54 @@ export function ExecutionCenter() {
           <input
             value={baseUrl}
             onChange={(e) => setBaseUrl(e.target.value)}
-            placeholder="https://liveplus-qa.linqx.io/"
+            placeholder="https://www.example.com or fixture:"
+            required={runMode === 'explore'}
             className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
           />
           <p className="mt-1 text-xs text-muted-foreground">
-            This is your LivePlus / app URL — not the test project source.
+            Any site you are authorized to test. Bot-hardened sites (e.g.
+            MakeMyTrip) often block automation — use a demo below to see Live
+            explore working.
           </p>
+          {runMode === 'explore' && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {[
+                { label: 'Built-in travel demo', url: 'fixture:' },
+                { label: 'DemoQA', url: 'https://demoqa.com/' },
+                { label: 'Sauce Demo', url: 'https://www.saucedemo.com/' },
+                {
+                  label: 'The Internet',
+                  url: 'https://the-internet.herokuapp.com/',
+                },
+              ].map((preset) => (
+                <button
+                  key={preset.url}
+                  type="button"
+                  onClick={() => {
+                    setBaseUrl(preset.url);
+                    setExploreOptions((prev) => ({
+                      ...prev,
+                      seedGoalsText:
+                        preset.url === 'fixture:'
+                          ? 'Search hotels for Agra\nOpen a hotel result\nVerify details'
+                          : prev.seedGoalsText,
+                    }));
+                  }}
+                  className="rounded-md border border-border px-2.5 py-1 text-xs hover:bg-muted"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
+
+        {runMode === 'explore' && (
+          <ExploreModePanel
+            value={exploreOptions}
+            onChange={setExploreOptions}
+          />
+        )}
 
         <div className="lg:col-span-2 rounded-md border border-border p-3 space-y-3">
           <div>
@@ -299,11 +409,12 @@ export function ExecutionCenter() {
             <button
               type="button"
               onClick={() => setSourceMode('zip')}
+              disabled={runMode === 'explore'}
               className={`rounded-md px-3 py-1.5 text-sm ${
                 sourceMode === 'zip'
                   ? 'bg-primary text-primary-foreground'
                   : 'border border-border'
-              }`}
+              } disabled:opacity-50`}
             >
               Upload ZIP
             </button>
@@ -318,12 +429,14 @@ export function ExecutionCenter() {
                 value={sourceUrl}
                 onChange={(e) => setSourceUrl(e.target.value)}
                 placeholder="sample:playwright  or  https://github.com/org/repo"
+                readOnly={runMode === 'explore'}
                 className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
               />
               <div className="mt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => {
+                    setMode('scripted');
                     setSourceUrl('sample:playwright');
                     setFramework('playwright');
                     setBrowser('chromium');
@@ -335,8 +448,17 @@ export function ExecutionCenter() {
                 </button>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                Use <code>sample:playwright</code> for the fastest test, a public
-                GitHub repo URL, or a direct <code>.zip</code> link.
+                {runMode === 'explore' ? (
+                  <>
+                    AI Explore uses <code>sample:explore</code> runner
+                    automatically.
+                  </>
+                ) : (
+                  <>
+                    Use <code>sample:playwright</code> for the fastest test, a
+                    public GitHub repo URL, or a direct <code>.zip</code> link.
+                  </>
+                )}
               </p>
             </div>
           ) : (
@@ -363,7 +485,8 @@ export function ExecutionCenter() {
             checked={headless}
             onChange={(e) => setHeadless(e.target.checked)}
           />
-          Headless — checked: silent run (no live stream). Unchecked: live stream inside the app only (no desktop window).
+          Headless — checked: silent run (no live stream). Unchecked: live
+          stream inside the app only (no desktop window).
         </label>
 
         <div className="flex items-end justify-end">
@@ -372,7 +495,7 @@ export function ExecutionCenter() {
             disabled={pending || !projectId}
             className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
           >
-            {pending ? 'Queuing…' : 'Run'}
+            {pending ? 'Queuing…' : runMode === 'explore' ? 'Explore' : 'Run'}
           </button>
         </div>
 
@@ -390,9 +513,13 @@ export function ExecutionCenter() {
             <button
               type="button"
               onClick={() =>
-                void executionApi.downloadHtmlReport(activeJobId!).catch((err) =>
-                  setError(err instanceof Error ? err.message : 'Download failed'),
-                )
+                void executionApi
+                  .downloadHtmlReport(activeJobId!)
+                  .catch((err) =>
+                    setError(
+                      err instanceof Error ? err.message : 'Download failed',
+                    ),
+                  )
               }
               className="text-sm underline"
             >
@@ -401,6 +528,13 @@ export function ExecutionCenter() {
           )}
         </div>
         <ExecutionSummaryCards job={activeJob} />
+        <ExploreSummaryCard
+          summary={
+            (activeJob?.report?.summary as
+              | Record<string, unknown>
+              | undefined) ?? null
+          }
+        />
         <div className="grid gap-3 lg:grid-cols-2">
           <LiveBrowserPanel
             jobId={activeJobId}

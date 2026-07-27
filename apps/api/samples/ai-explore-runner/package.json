@@ -1,0 +1,15 @@
+{
+  "name": "qaforge-ai-explore-runner",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "test": "playwright test",
+    "test:fixture": "set EXPLORE_FIXTURE=1&& set EXPLORE_MAX_STEPS=12&& playwright test tests/fixture-explore.spec.ts",
+    "unit-checks": "npx tsx tests/unit-checks.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "tsx": "^4.20.3",
+    "typescript": "^5.8.3"
+  }
+}

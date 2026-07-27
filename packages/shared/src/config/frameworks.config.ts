@@ -177,10 +177,24 @@ export const EXECUTION_LOG_CHANNEL_PREFIX = 'qaforge:execution:logs:';
 export const EXECUTION_BROWSER_CHANNEL_PREFIX = 'qaforge:execution:browser:';
 /** Ephemeral per-job auth secrets (Redis). Never persist to DB. */
 export const EXECUTION_CREDS_KEY_PREFIX = 'qaforge:execution:creds:';
+/** Ephemeral per-job AI explore budgets (Redis). */
+export const EXECUTION_EXPLORE_KEY_PREFIX = 'qaforge:execution:explore:';
 
 export function executionCredsRedisKey(jobId: string): string {
   return `${EXECUTION_CREDS_KEY_PREFIX}${jobId}`;
 }
+
+export function executionExploreRedisKey(jobId: string): string {
+  return `${EXECUTION_EXPLORE_KEY_PREFIX}${jobId}`;
+}
+
+export type ExecutionExploreConfigPayload = {
+  maxSteps?: number;
+  maxDepth?: number;
+  seedGoals?: string[];
+  allowCheckout?: boolean;
+  strategy?: 'happy_path' | 'negative' | 'mixed';
+};
 
 export function executionBrowserRedisChannel(jobId: string): string {
   return `${EXECUTION_BROWSER_CHANNEL_PREFIX}${jobId}`;

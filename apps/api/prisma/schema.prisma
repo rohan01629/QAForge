@@ -342,3 +342,40 @@ model ExecutionArtifact {
   @@index([jobId, artifactType])
   @@map("execution_artifacts")
 }
+
+/// Optional Phase-2 persistence for AI explore sessions (additive)
+model ExplorationSession {
+  id           String   @id @default(uuid())
+  jobId        String   @unique @map("job_id")
+  baseUrl      String   @map("base_url")
+  category     String?
+  stopReason   String?  @map("stop_reason")
+  goals        Json     @default("[]")
+  reportJson   Json?    @map("report_json")
+  bugCount     Int      @default(0) @map("bug_count")
+  actionsCount Int      @default(0) @map("actions_count")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  bugs ExplorationBug[]
+
+  @@index([createdAt])
+  @@map("exploration_sessions")
+}
+
+model ExplorationBug {
+  id          String   @id @default(uuid())
+  sessionId   String   @map("session_id")
+  title       String
+  severity    String
+  module      String?
+  steps       Json     @default("[]")
+  expected    String?  @db.Text
+  actual      String?  @db.Text
+  evidence    Json     @default("[]")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  session ExplorationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("exploration_bugs")
+}

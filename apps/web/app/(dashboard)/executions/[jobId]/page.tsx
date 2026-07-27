@@ -1,5 +1,6 @@
 'use client';
 
+import { ExploreSummaryCard } from '@/components/features/execution/explore-summary-card';
 import { LiveBrowserPanel } from '@/components/features/execution/live-browser-panel';
 import {
   ExecutionSummaryCards,
@@ -32,6 +33,15 @@ export default function ExecutionDetailsPage() {
     const t = setInterval(() => void refresh(), 5000);
     return () => clearInterval(t);
   }, [refresh]);
+
+  const exploreSummary = (job?.report?.summary as Record<string, unknown> | undefined) ?? null;
+  const exploreStop =
+    typeof exploreSummary?.stopReason === 'string'
+      ? exploreSummary.stopReason
+      : undefined;
+  const exploreNavFailed =
+    exploreSummary?.mode === 'explore' &&
+    (exploreStop === 'NavigationFailed' || exploreStop === 'BlockedByProtection');
 
   return (
     <div className="space-y-6">
@@ -79,6 +89,7 @@ export default function ExecutionDetailsPage() {
       )}
 
       <ExecutionSummaryCards job={job} />
+      <ExploreSummaryCard summary={exploreSummary} />
 
       {job &&
         !['PASSED', 'COMPLETED', 'FAILED', 'CANCELLED', 'TIMEOUT'].includes(
@@ -93,17 +104,29 @@ export default function ExecutionDetailsPage() {
           </p>
         )}
 
-      {job?.status === 'PASSED' && (
+      {exploreNavFailed && (
+        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+          Exploration never started: the App URL did not load in Chromium
+          {exploreStop ? ` (${exploreStop})` : ''}. Live browser stayed blank /
+          on a Chrome error page — that is expected when navigation fails (bot
+          walls, timeouts, network blocks). Try a reachable staging/demo site
+          you control; MakeMyTrip often blocks automated browsers.
+        </p>
+      )}
+
+      {job?.status === 'PASSED' && !exploreNavFailed && (
         <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
-          All tests passed. Use Download HTML Report if available, or check
-          Artifacts below.
+          {exploreSummary?.mode === 'explore'
+            ? 'Exploration finished. Check the AI Explore summary and artifacts for steps, screenshots, and findings.'
+            : 'All tests passed. Use Download HTML Report if available, or check Artifacts below.'}
         </p>
       )}
 
       {job?.status === 'FAILED' && (
         <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
-          Run finished with failures. Scroll Live logs for the error, then check
-          Artifacts / HTML report.
+          {exploreSummary?.mode === 'explore'
+            ? 'Exploration failed (often App URL unreachable or blocked). Scroll Live logs for the error, then check explore-report.json in Artifacts.'
+            : 'Run finished with failures. Scroll Live logs for the error, then check Artifacts / HTML report.'}
         </p>
       )}
 
